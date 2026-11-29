@@ -13,6 +13,7 @@ dependencies {
   implementation(libs.kotlinx.coroutinesSwing)
   implementation(libs.compose.uiToolingPreview)
   implementation(libs.koin.core)
+  implementation(libs.androidx.datastore.preferences)
   implementation(libs.decompose.compose)
   implementation(libs.logback)
 }
