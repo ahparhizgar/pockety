@@ -72,5 +72,63 @@ class AddCategoryTest : BehaviorSpec() {
         }
       }
     }
+
+    Given("AddCategoryComponent in edit mode for an existing category") {
+      val koin by integrationKoin()
+      val completedCallback by testValue { FakeCallback1<CategoryEntity>() }
+      val cancelledCallback by testValue { FakeCallback<Unit>() }
+      val categoryRepository by testValue { koin.get<CategoryRepository>() }
+
+      var categoryId: Long by testValue { -1L }
+
+      val component: AddCategoryComponent by testValue {
+        koin
+            .get<AddCategoryComponentFactory>()
+            .create(
+                cContext = TestCContext(),
+                categoryId = categoryId,
+                onCompleted = completedCallback,
+                onCancelled = cancelledCallback,
+            )
+      }
+
+      beforeEach {
+        categoryId =
+            categoryRepository.addCategory(
+                name = "Dining",
+                icon = "restaurant",
+                color = 0xFFE57373,
+            )
+        // Accessing the component creates it, which loads the edited category.
+        component.state.value
+        testCoroutineScheduler.advanceUntilIdle()
+      }
+
+      Then("the form is prefilled with the category and marked as editing") {
+        val state = component.state.value
+        state.isEditing shouldBe true
+        state.nameText shouldBe "Dining"
+        state.selectedIcon shouldBe "restaurant"
+        state.selectedColor shouldBe 0xFFE57373
+      }
+
+      When("submitting with a new name") {
+        beforeEach {
+          component.onNameChanged("Dining Out")
+          component.onSaveClicked()
+          testCoroutineScheduler.advanceUntilIdle()
+        }
+
+        Then("the existing category is updated and onCompleted is called") {
+          completedCallback.shouldBeCalled()
+          completedCallback.lastValue?.name shouldBe "Dining Out"
+
+          val categories = categoryRepository.observeCategories().first()
+          val updated = categories.first { it.id == categoryId }
+          updated.name shouldBe "Dining Out"
+          updated.icon shouldBe "restaurant"
+        }
+      }
+    }
   }
 }

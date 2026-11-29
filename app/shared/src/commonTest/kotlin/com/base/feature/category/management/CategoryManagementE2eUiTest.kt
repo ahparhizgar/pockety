@@ -126,7 +126,7 @@ class CategoryManagementE2eUiTest {
     val component =
         koin
             .get<CategoryManagementComponentFactory>()
-            .create(cContext = context, onAdd = {}, onBack = {})
+            .create(cContext = context, onAdd = {}, onEdit = {}, onBack = {})
     setContent { CategoryManagementScreen(component = component) }
 
     onNode(hasTestTag("category-item-Groceries")).waitForExistence().assertExists()
@@ -169,7 +169,7 @@ class CategoryManagementE2eUiTest {
     val component =
         koin
             .get<CategoryManagementComponentFactory>()
-            .create(cContext = context, onAdd = {}, onBack = {})
+            .create(cContext = context, onAdd = {}, onEdit = {}, onBack = {})
     setContent { CategoryManagementScreen(component = component) }
 
     onNode(hasTestTag("category-search-field")).waitForExistence().performClick()
@@ -197,7 +197,7 @@ class CategoryManagementE2eUiTest {
     val component =
         koin
             .get<CategoryManagementComponentFactory>()
-            .create(cContext = context, onAdd = {}, onBack = {})
+            .create(cContext = context, onAdd = {}, onEdit = {}, onBack = {})
     setContent { CategoryManagementScreen(component = component) }
 
     onNode(hasTestTag("category-search-field")).waitForExistence().performClick()
@@ -221,7 +221,7 @@ class CategoryManagementE2eUiTest {
     val component =
         koin
             .get<CategoryManagementComponentFactory>()
-            .create(cContext = context, onAdd = {}, onBack = {})
+            .create(cContext = context, onAdd = {}, onEdit = {}, onBack = {})
     setContent { CategoryManagementScreen(component = component) }
 
     onNode(hasTestTag("reorder-handle-Groceries")).waitForExistence().assertExists()

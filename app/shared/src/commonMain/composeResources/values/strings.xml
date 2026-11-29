@@ -48,6 +48,7 @@
     <string name="inbox_clean_desc">All candidates have been processed. New financial SMS will be caught automatically.</string>
     <string name="back_action">Back</string>
     <string name="add_category_title">Add a Category</string>
+    <string name="edit_category_title">Edit Category</string>
     <string name="category_name_label">Category Name</string>
     <string name="category_name_placeholder">e.g. Dining Out, Gym, Bills</string>
     <string name="error_empty_category_name">Category name cannot be empty</string>

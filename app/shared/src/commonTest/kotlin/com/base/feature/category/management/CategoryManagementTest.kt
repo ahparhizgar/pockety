@@ -6,6 +6,7 @@ import com.base.db.CategoryRepository
 import com.base.db.FakeCategoryFactory
 import com.base.testValue
 import com.base.util.FakeCallback
+import com.base.util.FakeCallback1
 import com.base.util.MainDispatcherExtension
 import com.base.util.integrationKoin
 import io.kotest.core.spec.style.BehaviorSpec
@@ -22,6 +23,7 @@ class CategoryManagementTest : BehaviorSpec() {
     Given("CategoryManagementComponent with existing categories") {
       val koin by integrationKoin()
       val addCallback by testValue { FakeCallback<Unit>() }
+      val editCallback by testValue { FakeCallback1<CategoryEntity>() }
       val backCallback by testValue { FakeCallback<Unit>() }
       val categoryRepository by testValue { koin.get<CategoryRepository>() }
 
@@ -58,6 +60,7 @@ class CategoryManagementTest : BehaviorSpec() {
             .create(
                 cContext = TestCContext(),
                 onAdd = addCallback,
+                onEdit = editCallback,
                 onBack = backCallback,
             )
       }
@@ -170,6 +173,18 @@ class CategoryManagementTest : BehaviorSpec() {
         }
 
         Then("the add callback is invoked") { addCallback.shouldBeCalled() }
+      }
+
+      When("a category is clicked") {
+        beforeEach {
+          component.onCategoryClicked(diningCategory)
+          testCoroutineScheduler.advanceUntilIdle()
+        }
+
+        Then("the edit callback is invoked with that category") {
+          editCallback.shouldBeCalled()
+          editCallback.lastValue shouldBe diningCategory
+        }
       }
 
       When("back is clicked") {

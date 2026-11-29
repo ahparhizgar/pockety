@@ -22,6 +22,7 @@ data class AddCategoryState(
     val selectedColor: Long = 0xFFE57373,
     val selectedIcon: String = "restaurant",
     val isSaving: Boolean = false,
+    val isEditing: Boolean = false,
 )
 
 interface AddCategoryComponent {
@@ -44,6 +45,14 @@ interface AddCategoryComponentFactory {
       onCompleted: (CategoryEntity) -> Unit = {},
       onCancelled: () -> Unit,
   ): AddCategoryComponent
+
+  /** Creates the component in edit mode for the category with [categoryId]. */
+  fun create(
+      cContext: CContext,
+      categoryId: Long,
+      onCompleted: (CategoryEntity) -> Unit = {},
+      onCancelled: () -> Unit,
+  ): AddCategoryComponent
 }
 
 class DefaultAddCategoryComponent(
@@ -51,10 +60,32 @@ class DefaultAddCategoryComponent(
     private val categoryRepository: CategoryRepository,
     private val onCompleted: (CategoryEntity) -> Unit,
     private val onCancelled: () -> Unit,
+    private val editingCategoryId: Long? = null,
 ) : AddCategoryComponent, CContext by cContext {
   private val scope = componentScope()
   private val _state = MutableValue(AddCategoryState())
   override val state: Value<AddCategoryState> = _state
+
+  init {
+    if (editingCategoryId != null) {
+      scope.launch {
+        val category =
+            categoryRepository.observeCategories().first().firstOrNull { it.id == editingCategoryId }
+        if (category == null) {
+          onCancelled()
+        } else {
+          _state.update {
+            it.copy(
+                nameText = category.name,
+                selectedColor = category.color,
+                selectedIcon = category.icon,
+                isEditing = true,
+            )
+          }
+        }
+      }
+    }
+  }
 
   override fun onNameChanged(name: String) {
     _state.update {
@@ -83,23 +114,35 @@ class DefaultAddCategoryComponent(
 
     _state.update { it.copy(isSaving = true) }
     try {
-      val newId =
-          categoryRepository.addCategory(
-              name = trimmedName,
-              icon = currentState.selectedIcon,
-              color = currentState.selectedColor,
-          )
-      val createdCategory =
-          categoryRepository.observeCategories().first().firstOrNull { it.id == newId }
-              ?: CategoryEntity(
-                  id = newId,
-                  name = trimmedName,
-                  icon = currentState.selectedIcon,
-                  color = currentState.selectedColor,
-                  createdAt = Clock.System.now(),
-                  sortOrder = 0,
-              )
-      onCompleted(createdCategory)
+      if (editingCategoryId != null) {
+        categoryRepository.updateCategory(
+            id = editingCategoryId,
+            name = trimmedName,
+            icon = currentState.selectedIcon,
+            color = currentState.selectedColor,
+        )
+        val updatedCategory =
+            categoryRepository.observeCategories().first().firstOrNull { it.id == editingCategoryId }
+        if (updatedCategory != null) onCompleted(updatedCategory)
+      } else {
+        val newId =
+            categoryRepository.addCategory(
+                name = trimmedName,
+                icon = currentState.selectedIcon,
+                color = currentState.selectedColor,
+            )
+        val createdCategory =
+            categoryRepository.observeCategories().first().firstOrNull { it.id == newId }
+                ?: CategoryEntity(
+                    id = newId,
+                    name = trimmedName,
+                    icon = currentState.selectedIcon,
+                    color = currentState.selectedColor,
+                    createdAt = Clock.System.now(),
+                    sortOrder = 0,
+                )
+        onCompleted(createdCategory)
+      }
     } finally {
       _state.update { it.copy(isSaving = false) }
     }
@@ -123,6 +166,20 @@ class DefaultAddCategoryComponentFactory(
           categoryRepository = categoryRepository,
           onCompleted = onCompleted,
           onCancelled = onCancelled,
+      )
+
+  override fun create(
+      cContext: CContext,
+      categoryId: Long,
+      onCompleted: (CategoryEntity) -> Unit,
+      onCancelled: () -> Unit,
+  ): AddCategoryComponent =
+      DefaultAddCategoryComponent(
+          cContext = cContext,
+          categoryRepository = categoryRepository,
+          onCompleted = onCompleted,
+          onCancelled = onCancelled,
+          editingCategoryId = categoryId,
       )
 }
 
@@ -157,4 +214,11 @@ class FakeAddCategoryComponentFactory : AddCategoryComponentFactory {
       onCompleted: (CategoryEntity) -> Unit,
       onCancelled: () -> Unit,
   ): AddCategoryComponent = FakeAddCategoryComponent()
+
+  override fun create(
+      cContext: CContext,
+      categoryId: Long,
+      onCompleted: (CategoryEntity) -> Unit,
+      onCancelled: () -> Unit,
+  ): AddCategoryComponent = FakeAddCategoryComponent(AddCategoryState(isEditing = true))
 }

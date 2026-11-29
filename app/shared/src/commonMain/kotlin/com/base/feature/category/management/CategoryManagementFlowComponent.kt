@@ -48,6 +48,8 @@ interface CategoryManagementComponent {
 
   fun onAddClicked()
 
+  fun onCategoryClicked(category: CategoryEntity)
+
   fun onBackClicked()
 }
 
@@ -61,6 +63,8 @@ interface CategoryManagementFlowComponent {
     class Browse(val component: CategoryManagementComponent) : Child
 
     class Add(val component: AddCategoryComponent) : Child
+
+    class Edit(val component: AddCategoryComponent) : Child
   }
 }
 
@@ -69,10 +73,17 @@ sealed interface CategoryManagementChildConfig {
   @Serializable data object Browse : CategoryManagementChildConfig
 
   @Serializable data object Add : CategoryManagementChildConfig
+
+  @Serializable data class Edit(val categoryId: Long) : CategoryManagementChildConfig
 }
 
 interface CategoryManagementComponentFactory {
-  fun create(cContext: CContext, onAdd: () -> Unit, onBack: () -> Unit): CategoryManagementComponent
+  fun create(
+      cContext: CContext,
+      onAdd: () -> Unit,
+      onEdit: (CategoryEntity) -> Unit,
+      onBack: () -> Unit,
+  ): CategoryManagementComponent
 }
 
 interface CategoryManagementFlowComponentFactory {
@@ -83,6 +94,7 @@ class DefaultCategoryManagementComponent(
     cContext: CContext,
     private val categoryRepository: CategoryRepository,
     private val onAdd: () -> Unit,
+    private val onEdit: (CategoryEntity) -> Unit,
     private val onBack: () -> Unit,
 ) : CategoryManagementComponent, CContext by cContext {
   private val scope = componentScope()
@@ -155,6 +167,8 @@ class DefaultCategoryManagementComponent(
 
   override fun onAddClicked() = onAdd()
 
+  override fun onCategoryClicked(category: CategoryEntity) = onEdit(category)
+
   override fun onBackClicked() = onBack()
 }
 
@@ -164,12 +178,14 @@ class DefaultCategoryManagementComponentFactory(
   override fun create(
       cContext: CContext,
       onAdd: () -> Unit,
+      onEdit: (CategoryEntity) -> Unit,
       onBack: () -> Unit,
   ): CategoryManagementComponent =
       DefaultCategoryManagementComponent(
           cContext = cContext,
           categoryRepository = categoryRepository,
           onAdd = onAdd,
+          onEdit = onEdit,
           onBack = onBack,
       )
 }
@@ -207,6 +223,9 @@ class DefaultCategoryManagementFlowComponent(
                 browseFactory.create(
                     cContext = context,
                     onAdd = { flowNavigation.pushNew(CategoryManagementChildConfig.Add) },
+                    onEdit = { category ->
+                      flowNavigation.pushNew(CategoryManagementChildConfig.Edit(category.id))
+                    },
                     onBack = onBackFromFlow,
                 )
             )
@@ -214,6 +233,15 @@ class DefaultCategoryManagementFlowComponent(
             CategoryManagementFlowComponent.Child.Add(
                 addFactory.create(
                     cContext = context,
+                    onCompleted = { flowNavigation.pop() },
+                    onCancelled = { flowNavigation.pop() },
+                )
+            )
+        is CategoryManagementChildConfig.Edit ->
+            CategoryManagementFlowComponent.Child.Edit(
+                addFactory.create(
+                    cContext = context,
+                    categoryId = config.categoryId,
                     onCompleted = { flowNavigation.pop() },
                     onCancelled = { flowNavigation.pop() },
                 )
@@ -246,6 +274,8 @@ class FakeCategoryManagementComponent(
   override fun onDeleteDismissed() {}
 
   override fun onAddClicked() {}
+
+  override fun onCategoryClicked(category: CategoryEntity) {}
 
   override fun onBackClicked() {}
 }

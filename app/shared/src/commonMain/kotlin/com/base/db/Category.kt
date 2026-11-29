@@ -38,6 +38,9 @@ interface CategoryDao {
 
   @Query("SELECT COUNT(*) FROM categories") suspend fun countCategories(): Int
 
+  @Query("UPDATE categories SET name = :name, icon = :icon, color = :color WHERE id = :id")
+  suspend fun updateCategory(id: Long, name: String, icon: String, color: Long)
+
   @Query("UPDATE categories SET sortOrder = :sortOrder WHERE id = :id")
   suspend fun updateSortOrder(id: Long, sortOrder: Int)
 
@@ -62,6 +65,8 @@ interface CategoryRepository {
   fun observeCategories(): Flow<List<CategoryEntity>>
 
   suspend fun addCategory(name: String, icon: String, color: Long): Long
+
+  suspend fun updateCategory(id: Long, name: String, icon: String, color: Long)
 
   /**
    * Inserts the built-in default categories in their fixed order when the user has no categories
@@ -89,6 +94,10 @@ class DefaultCategoryRepository(
             sortOrder = categoryDao.maxSortOrder() + 1,
         )
     return categoryDao.insertCategory(category)
+  }
+
+  override suspend fun updateCategory(id: Long, name: String, icon: String, color: Long) {
+    categoryDao.updateCategory(id, name, icon, color)
   }
 
   override suspend fun ensureDefaultCategories(isPersian: Boolean): Boolean {
@@ -138,6 +147,14 @@ class FakeCategoryRepository(
         )
     categoriesFlow.update { it + newCategory }
     return id
+  }
+
+  override suspend fun updateCategory(id: Long, name: String, icon: String, color: Long) {
+    categoriesFlow.update { categories ->
+      categories.map { category ->
+        if (category.id == id) category.copy(name = name, icon = icon, color = color) else category
+      }
+    }
   }
 
   override suspend fun ensureDefaultCategories(isPersian: Boolean): Boolean {

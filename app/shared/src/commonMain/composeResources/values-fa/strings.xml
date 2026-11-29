@@ -48,6 +48,7 @@
     <string name="inbox_clean_desc">پیامک بانکی جدید که برسه، خرجش رو اینجا می‌بینی.</string>
     <string name="back_action">بازگشت</string>
     <string name="add_category_title">افزودن دسته‌بندی</string>
+    <string name="edit_category_title">ویرایش دسته‌بندی</string>
     <string name="category_name_label">نام دسته‌بندی</string>
     <string name="category_name_placeholder">مثلاً رستوران، باشگاه، قبوض</string>
     <string name="error_empty_category_name">برای دسته‌بندی یه اسم بنویس</string>

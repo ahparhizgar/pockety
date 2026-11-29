@@ -45,6 +45,7 @@ import com.base.ui.components.PocketyTopAppBar
 import org.jetbrains.compose.resources.stringResource
 import pockety.app.shared.generated.resources.Res
 import pockety.app.shared.generated.resources.add_category_title
+import pockety.app.shared.generated.resources.edit_category_title
 import pockety.app.shared.generated.resources.back_action
 import pockety.app.shared.generated.resources.category_icon_label
 
@@ -59,7 +60,11 @@ fun AddCategoryScreen(
       modifier = modifier.fillMaxSize().testTag("add-category-screen").navigationBarsPadding(),
       topBar = {
         PocketyTopAppBar(
-            title = stringResource(Res.string.add_category_title),
+            title =
+                stringResource(
+                    if (state.isEditing) Res.string.edit_category_title
+                    else Res.string.add_category_title
+                ),
             navigationIcon = {
               IconButton(
                   onClick = component::onBackClicked,

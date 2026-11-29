@@ -91,6 +91,7 @@ fun CategoryManagementFlowScreen(
     when (val child = it.instance) {
       is CategoryManagementFlowComponent.Child.Browse -> CategoryManagementScreen(child.component)
       is CategoryManagementFlowComponent.Child.Add -> AddCategoryScreen(child.component)
+      is CategoryManagementFlowComponent.Child.Edit -> AddCategoryScreen(child.component)
     }
   }
 }
@@ -236,7 +237,7 @@ private fun CategoryManagementRow(
               iconBackgroundColor = Color(category.color),
               iconContentColor = Color.White,
           ),
-      onClick = {},
+      onClick = { component.onCategoryClicked(category) },
       isDragging = isDragging,
       modifier = Modifier.testTag("category-item-${category.name}"),
       leadingModifier = modifier,
