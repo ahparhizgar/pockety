@@ -121,8 +121,8 @@ class MainActivity : ComponentActivity() {
   /**
    * Runs before the root component reads the settings, on Android 13+. When the user picked a
    * per-app language in the system settings, it is folded into the app settings; when none was
-   * picked (system default), the system per-app locale is initialized from the app language, so
-   * the system and the app agree from the first launch on.
+   * picked (system default), the system per-app locale is initialized from the app language, so the
+   * system and the app agree from the first launch on.
    */
   private fun reconcileSystemLocale() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
@@ -134,9 +134,7 @@ class MainActivity : ComponentActivity() {
     } else {
       val languageCode = systemLocales.get(0)?.language
       if (languageCode != null) {
-        runBlocking {
-          userSettingsRepository.setAppLanguage(AppLanguage.fromCode(languageCode))
-        }
+        runBlocking { userSettingsRepository.setAppLanguage(AppLanguage.fromCode(languageCode)) }
       }
     }
   }
