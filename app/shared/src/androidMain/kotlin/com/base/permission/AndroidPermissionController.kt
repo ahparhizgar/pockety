@@ -104,55 +104,19 @@ class AndroidPermissionController(
   }
 
   override suspend fun requestSmsAndNotificationPermissions(): Boolean {
+    // The permissions are requested one after another on purpose: with a single
+    // multi-permission launch the system decides the dialog order (on some devices the
+    // notification dialog comes first), while sequential requests keep the SMS dialogs
+    // first and the notification dialog second, still back to back in one flow.
     val smsGranted = checkIsSmsPermissionGranted(context)
-    if (smsGranted) {
-      _isSmsPermissionGranted.value = true
+    if (!smsGranted && isSmsPermanentlyDenied(activityRef?.get())) {
+      // The SMS request routes to the app settings in this case; do not stack the
+      // notification dialog on top of it.
+      return requestReceiveSmsPermission()
     }
-    return if (smsGranted && isNotificationPermissionGranted()) {
-      true
-    } else {
-      performCombinedPermissionRequest(smsGranted)
-    }
-  }
-
-  private fun isNotificationPermissionGranted(): Boolean =
-      Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-          ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-              PackageManager.PERMISSION_GRANTED
-
-  private suspend fun performCombinedPermissionRequest(smsGranted: Boolean): Boolean {
-    val activity = activityRef?.get()
-    val launcher = launcherRef
-    val permissions = buildList {
-      if (!smsGranted) {
-        add(Manifest.permission.RECEIVE_SMS)
-        add(Manifest.permission.READ_SMS)
-      }
-      if (!isNotificationPermissionGranted()) {
-        add(Manifest.permission.POST_NOTIFICATIONS)
-      }
-    }
-    return if ((!smsGranted && isSmsPermanentlyDenied(activity)) || launcher == null) {
-      openAppSettings()
-      false
-    } else if (permissions.isEmpty()) {
-      smsGranted
-    } else {
-      prefs.edit {
-        if (!smsGranted) {
-          putBoolean(KEY_SMS_REQUESTED_BEFORE, true)
-          putBoolean("requested_${Manifest.permission.RECEIVE_SMS}", true)
-          putBoolean("requested_${Manifest.permission.READ_SMS}", true)
-        }
-        if (Manifest.permission.POST_NOTIFICATIONS in permissions) {
-          putBoolean(KEY_NOTIFICATION_REQUESTED, true)
-        }
-      }
-      val deferred = CompletableDeferred<Boolean>()
-      pendingResult = deferred
-      launcher.launch(permissions.toTypedArray())
-      deferred.await()
-    }
+    val granted = requestReceiveSmsPermission()
+    requestNotificationPermission()
+    return granted
   }
 
   private fun isSmsPermanentlyDenied(activity: ComponentActivity?): Boolean {

@@ -13,8 +13,8 @@ interface PermissionController {
   suspend fun requestReceiveSmsPermission(): Boolean
 
   /**
-   * Requests the SMS and notification permissions together, so the user confirms them back to back
-   * in a single system flow. Returns whether the SMS permission is granted.
+   * Requests the SMS permission first and the notification permission right after it, so the user
+   * confirms them back to back in one flow. Returns whether the SMS permission is granted.
    */
   suspend fun requestSmsAndNotificationPermissions(): Boolean
 }
