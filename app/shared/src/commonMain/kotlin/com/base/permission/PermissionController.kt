@@ -11,6 +11,12 @@ interface PermissionController {
   suspend fun requestNotificationPermission(): Boolean
 
   suspend fun requestReceiveSmsPermission(): Boolean
+
+  /**
+   * Requests the SMS and notification permissions together, so the user confirms them back to back
+   * in a single system flow. Returns whether the SMS permission is granted.
+   */
+  suspend fun requestSmsAndNotificationPermissions(): Boolean
 }
 
 @Fake
@@ -23,9 +29,14 @@ class FakePermissionController(
   var requestReceiveSmsPermissionCallCount: Int = 0
     private set
 
+  var requestSmsAndNotificationPermissionsCallCount: Int = 0
+    private set
+
   var onRequestReceiveSmsPermission: (suspend () -> Boolean)? = null
 
   var onRequestNotificationPermission: (suspend () -> Boolean)? = null
+
+  var onRequestSmsAndNotificationPermissions: (suspend () -> Boolean)? = null
 
   override suspend fun requestNotificationPermission(): Boolean =
       onRequestNotificationPermission?.invoke() ?: true
@@ -37,6 +48,17 @@ class FakePermissionController(
   override suspend fun requestReceiveSmsPermission(): Boolean {
     requestReceiveSmsPermissionCallCount++
     val customResult = onRequestReceiveSmsPermission?.invoke()
+    return if (customResult != null) {
+      _isSmsPermissionGranted.value = customResult
+      customResult
+    } else {
+      _isSmsPermissionGranted.value
+    }
+  }
+
+  override suspend fun requestSmsAndNotificationPermissions(): Boolean {
+    requestSmsAndNotificationPermissionsCallCount++
+    val customResult = onRequestSmsAndNotificationPermissions?.invoke()
     return if (customResult != null) {
       _isSmsPermissionGranted.value = customResult
       customResult

@@ -103,21 +103,74 @@ class AndroidPermissionController(
     return performPermissionRequest()
   }
 
+  override suspend fun requestSmsAndNotificationPermissions(): Boolean {
+    val smsGranted = checkIsSmsPermissionGranted(context)
+    if (smsGranted) {
+      _isSmsPermissionGranted.value = true
+    }
+    return if (smsGranted && isNotificationPermissionGranted()) {
+      true
+    } else {
+      performCombinedPermissionRequest(smsGranted)
+    }
+  }
+
+  private fun isNotificationPermissionGranted(): Boolean =
+      Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+          ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+              PackageManager.PERMISSION_GRANTED
+
+  private suspend fun performCombinedPermissionRequest(smsGranted: Boolean): Boolean {
+    val activity = activityRef?.get()
+    val launcher = launcherRef
+    val permissions = buildList {
+      if (!smsGranted) {
+        add(Manifest.permission.RECEIVE_SMS)
+        add(Manifest.permission.READ_SMS)
+      }
+      if (!isNotificationPermissionGranted()) {
+        add(Manifest.permission.POST_NOTIFICATIONS)
+      }
+    }
+    return if ((!smsGranted && isSmsPermanentlyDenied(activity)) || launcher == null) {
+      openAppSettings()
+      false
+    } else if (permissions.isEmpty()) {
+      smsGranted
+    } else {
+      prefs.edit {
+        if (!smsGranted) {
+          putBoolean(KEY_SMS_REQUESTED_BEFORE, true)
+          putBoolean("requested_${Manifest.permission.RECEIVE_SMS}", true)
+          putBoolean("requested_${Manifest.permission.READ_SMS}", true)
+        }
+        if (Manifest.permission.POST_NOTIFICATIONS in permissions) {
+          putBoolean(KEY_NOTIFICATION_REQUESTED, true)
+        }
+      }
+      val deferred = CompletableDeferred<Boolean>()
+      pendingResult = deferred
+      launcher.launch(permissions.toTypedArray())
+      deferred.await()
+    }
+  }
+
+  private fun isSmsPermanentlyDenied(activity: ComponentActivity?): Boolean {
+    val wasRequestedBefore = prefs.getBoolean(KEY_SMS_REQUESTED_BEFORE, false)
+    return activity != null &&
+        wasRequestedBefore &&
+        listOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS).any {
+          ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED &&
+              prefs.getBoolean("requested_$it", false) &&
+              !ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
+        }
+  }
+
   private suspend fun performPermissionRequest(): Boolean {
     val activity = activityRef?.get()
     val launcher = launcherRef
-    val wasRequestedBefore = prefs.getBoolean(KEY_SMS_REQUESTED_BEFORE, false)
 
-    val isPermanentlyDenied =
-        activity != null &&
-            wasRequestedBefore &&
-            listOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS).any {
-              ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED &&
-                  prefs.getBoolean("requested_$it", false) &&
-                  !ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
-            }
-
-    if (isPermanentlyDenied || launcher == null) {
+    if (isSmsPermanentlyDenied(activity) || launcher == null) {
       openAppSettings()
       return false
     }

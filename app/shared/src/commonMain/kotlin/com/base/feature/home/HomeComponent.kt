@@ -317,7 +317,8 @@ class DefaultHomeComponent(
   }
 
   override fun onEnableSmsTrackingClicked(): Job = scope.launch {
-    permissionController.requestReceiveSmsPermission()
+    val granted = permissionController.requestSmsAndNotificationPermissions()
+    if (granted) onOpenInbox()
   }
 
   override fun onAllMonthsClicked() {

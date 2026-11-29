@@ -71,6 +71,19 @@ class HomeTest : BehaviorSpec() {
           component.onUndecidedExpensesClicked()
           openInboxClicked shouldBe true
         }
+
+        Then("onEnableSmsTrackingClicked opens the inbox when the permissions are granted") {
+          context.fakePermissionController.onRequestSmsAndNotificationPermissions = { true }
+          component.onEnableSmsTrackingClicked()
+          testCoroutineScheduler.advanceUntilIdle()
+          openInboxClicked shouldBe true
+        }
+
+        Then("onEnableSmsTrackingClicked stays on Home when the permissions are denied") {
+          component.onEnableSmsTrackingClicked()
+          testCoroutineScheduler.advanceUntilIdle()
+          openInboxClicked shouldBe false
+        }
       }
     }
   }
