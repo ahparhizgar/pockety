@@ -79,7 +79,15 @@ class AddCategoryTest : BehaviorSpec() {
       val cancelledCallback by testValue { FakeCallback<Unit>() }
       val categoryRepository by testValue { koin.get<CategoryRepository>() }
 
-      var categoryId: Long by testValue { -1L }
+      // Seeded inside the initializer chain: test values initialize in declaration
+      // order before each leaf, so the component below is created with this id.
+      val categoryId by testValue {
+        categoryRepository.addCategory(
+            name = "Dining",
+            icon = "restaurant",
+            color = 0xFFE57373,
+        )
+      }
 
       val component: AddCategoryComponent by testValue {
         koin
@@ -92,17 +100,7 @@ class AddCategoryTest : BehaviorSpec() {
             )
       }
 
-      beforeEach {
-        categoryId =
-            categoryRepository.addCategory(
-                name = "Dining",
-                icon = "restaurant",
-                color = 0xFFE57373,
-            )
-        // Accessing the component creates it, which loads the edited category.
-        component.state.value
-        testCoroutineScheduler.advanceUntilIdle()
-      }
+      beforeEach { testCoroutineScheduler.advanceUntilIdle() }
 
       Then("the form is prefilled with the category and marked as editing") {
         val state = component.state.value
