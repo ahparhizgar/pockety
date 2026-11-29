@@ -32,7 +32,8 @@ class KtorSmsRemoteConfigFetcher : SmsRemoteConfigFetcher {
         }
       } catch (e: CancellationException) {
         throw e
-      } catch (e: Exception) {
+      } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+        // Fetch failures are silent by design: the cached config stays in use.
         null
       }
 }
@@ -64,16 +65,17 @@ class DefaultSmsRemoteConfigStore(
 
   override suspend fun refreshIfDue(now: Instant) {
     val lastAttempt = dataStore.data.first()[lastAttemptKey]
-    if (lastAttempt != null && now.toEpochMilliseconds() - lastAttempt < REFRESH_INTERVAL_MS) {
-      return
+    val due = lastAttempt == null || now.toEpochMilliseconds() - lastAttempt >= REFRESH_INTERVAL_MS
+    if (due) {
+      // Stamp the attempt before fetching: a failed fetch also waits a day, so
+      // the app requests at most once a day and never surfaces an error.
+      dataStore.edit { preferences -> preferences[lastAttemptKey] = now.toEpochMilliseconds() }
+      val body = fetcher.fetch(url)
+      // A malformed document must not replace a working cached config.
+      if (body != null && decodeOrNull(body) != null) {
+        dataStore.edit { preferences -> preferences[configKey] = body }
+      }
     }
-    // Stamp the attempt before fetching: a failed fetch also waits a day, so
-    // the app requests at most once a day and never surfaces an error.
-    dataStore.edit { preferences -> preferences[lastAttemptKey] = now.toEpochMilliseconds() }
-    val body = fetcher.fetch(url) ?: return
-    // A malformed document must not replace a working cached config.
-    decodeOrNull(body) ?: return
-    dataStore.edit { preferences -> preferences[configKey] = body }
   }
 
   private fun decode(text: String): SmsRemoteConfig = decodeOrNull(text) ?: SmsRemoteConfig()
