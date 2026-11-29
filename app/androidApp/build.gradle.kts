@@ -14,6 +14,7 @@ dependencies {
 
   implementation(libs.koin.core)
   implementation(libs.koin.android)
+  implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.activity.compose)
   implementation(libs.decompose)
 
