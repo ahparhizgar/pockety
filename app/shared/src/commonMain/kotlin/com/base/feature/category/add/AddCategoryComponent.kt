@@ -70,7 +70,9 @@ class DefaultAddCategoryComponent(
     if (editingCategoryId != null) {
       scope.launch {
         val category =
-            categoryRepository.observeCategories().first().firstOrNull { it.id == editingCategoryId }
+            categoryRepository.observeCategories().first().firstOrNull {
+              it.id == editingCategoryId
+            }
         if (category == null) {
           onCancelled()
         } else {
@@ -122,7 +124,9 @@ class DefaultAddCategoryComponent(
             color = currentState.selectedColor,
         )
         val updatedCategory =
-            categoryRepository.observeCategories().first().firstOrNull { it.id == editingCategoryId }
+            categoryRepository.observeCategories().first().firstOrNull {
+              it.id == editingCategoryId
+            }
         if (updatedCategory != null) onCompleted(updatedCategory)
       } else {
         val newId =

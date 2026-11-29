@@ -46,8 +46,7 @@ class DataStoreUserSettingsRepository(
   override val calendarType: Flow<CalendarType> =
       dataStore.data.map { preferences ->
         val saved = preferences[calendarTypeKey]
-        saved?.let { runCatching { CalendarType.valueOf(it) }.getOrNull() }
-            ?: CalendarType.PERSIAN
+        saved?.let { runCatching { CalendarType.valueOf(it) }.getOrNull() } ?: CalendarType.PERSIAN
       }
 
   override val currencyType: Flow<CurrencyType> =
