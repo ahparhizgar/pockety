@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.LocaleList
+import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -23,8 +24,6 @@ import com.base.navigation.NavigationActionBus
 import com.base.permission.AndroidPermissionController
 import com.base.permission.PermissionController
 import com.base.ui.ScreenPreviews
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -47,10 +46,13 @@ class MainActivity : ComponentActivity() {
         )
       }
 
+  private var attachedLanguage: AppLanguage? = null
+
   override fun attachBaseContext(newBase: Context) {
     // Wrap the activity context with the app language, so string resources
     // resolve in it from the first frame on every Android version.
     val language = runBlocking { userSettingsRepository.appLanguage.first() }
+    attachedLanguage = language
     super.attachBaseContext(newBase.withAppLanguage(language))
   }
 
@@ -74,7 +76,10 @@ class MainActivity : ComponentActivity() {
     setContent { RootScreen(root) }
 
     lifecycleScope.launch {
-      userSettingsRepository.appLanguage.collect { language -> pushLanguageToSystem(language) }
+      userSettingsRepository.appLanguage.collect { language ->
+        pushLanguageToSystem(language)
+        restartIfLanguageChanged(language)
+      }
     }
   }
 
@@ -110,7 +115,6 @@ class MainActivity : ComponentActivity() {
         permissionLauncher,
         notificationPermissionLauncher,
     )
-    syncSystemLocale()
   }
 
   override fun onDestroy() {
@@ -119,13 +123,17 @@ class MainActivity : ComponentActivity() {
   }
 
   /**
-   * Runs before the root component reads the settings, on Android 13+. When the user picked a
-   * per-app language in the system settings, it is folded into the app settings; when none was
-   * picked (system default), the system per-app locale is initialized from the app language, so the
-   * system and the app agree from the first launch on.
+   * Runs before the root component reads the settings, on Android 13+, once per process. When the
+   * user picked a per-app language in the system settings, it is folded into the app settings; when
+   * none was picked (system default), the system per-app locale is initialized from the app
+   * language, so the system and the app agree from the first launch on. Running it only once per
+   * process keeps a system locale that has not caught up yet from reverting an in-app change when
+   * the activity is recreated for the new locale.
    */
   private fun reconcileSystemLocale() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    if (reconciledInThisProcess) return
+    reconciledInThisProcess = true
     val localeManager = getSystemService(LocaleManager::class.java) ?: return
     val systemLocales = localeManager.applicationLocales
     if (systemLocales.isEmpty) {
@@ -148,24 +156,27 @@ class MainActivity : ComponentActivity() {
     }
   }
 
-  private fun syncSystemLocale() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      val localeManager = getSystemService(LocaleManager::class.java)
-      val locales = localeManager?.applicationLocales
-      if (locales != null && !locales.isEmpty) {
-        val primaryLocale = locales.get(0)
-        val languageCode = primaryLocale?.language
-        if (languageCode != null) {
-          val appLanguage = AppLanguage.fromCode(languageCode)
-          CoroutineScope(Dispatchers.Main).launch {
-            userSettingsRepository.setAppLanguage(appLanguage)
-          }
-        }
-      }
-    }
+  /**
+   * On Android 13+, an in-app language change updates the state-driven parts (layout direction,
+   * formatted numbers) immediately, but the string resources keep resolving in the language the
+   * process started with until the next launch. Restarting the process applies the new language to
+   * the resources too, exactly like that next launch. After the restart the attached language
+   * matches the stored one, so this does not loop.
+   */
+  private fun restartIfLanguageChanged(language: AppLanguage) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    if (language == attachedLanguage) return
+    val intent =
+        packageManager.getLaunchIntentForPackage(packageName)?.apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        } ?: return
+    startActivity(intent)
+    finish()
+    Process.killProcess(Process.myPid())
   }
 
   companion object {
+    private var reconciledInThisProcess = false
     const val ACTION_NEW_EXPENSE = "com.base.action.NEW_EXPENSE"
     const val ACTION_OPEN_ADD_EXPENSE = "com.base.action.OPEN_ADD_EXPENSE"
     const val EXTRA_NAV_CANDIDATE_ID = "extra_nav_candidate_id"
