@@ -62,7 +62,7 @@ class DataStoreUserSettingsRepository(
   override val appLanguage: Flow<AppLanguage> =
       dataStore.data.map { preferences ->
         val saved = preferences[appLanguageKey]
-        saved?.let { AppLanguage.fromCode(it) } ?: AppLanguage.ENGLISH
+        saved?.let { AppLanguage.fromCode(it) } ?: AppLanguage.PERSIAN
       }
 
   override suspend fun setCalendarType(type: CalendarType) {

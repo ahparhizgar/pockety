@@ -2,6 +2,7 @@ package com.base.feature.sms
 
 import com.base.sms.DefaultSmsRemoteConfigStore
 import com.base.sms.SmsRemoteConfigFetcher
+import com.base.util.FakePreferencesDataStore
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import kotlin.time.Instant

@@ -1,6 +1,7 @@
 package com.base.feature.settings
 
 import com.base.calendar.CalendarType
+import com.base.util.FakePreferencesDataStore
 import io.kotest.matchers.shouldBe
 import kotlin.test.Test
 import kotlinx.coroutines.flow.first
@@ -43,5 +44,18 @@ class UserSettingsRepositoryTest {
     val repository = FakeUserSettingsRepository()
     repository.setEndOfDayReminderEnabled(false)
     repository.endOfDayReminderEnabled.first() shouldBe false
+  }
+
+  @Test
+  fun `datastore repository defaults to persian language`() = runTest {
+    val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
+    repository.appLanguage.first() shouldBe AppLanguage.PERSIAN
+  }
+
+  @Test
+  fun `datastore repository keeps the language the user picked`() = runTest {
+    val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
+    repository.setAppLanguage(AppLanguage.ENGLISH)
+    repository.appLanguage.first() shouldBe AppLanguage.ENGLISH
   }
 }
