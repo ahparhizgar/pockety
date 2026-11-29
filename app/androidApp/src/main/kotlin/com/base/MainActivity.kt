@@ -142,7 +142,9 @@ class MainActivity : ComponentActivity() {
         } else {
           val languageCode = systemLocales.get(0)?.language
           if (languageCode != null) {
-            runBlocking { userSettingsRepository.setAppLanguage(AppLanguage.fromCode(languageCode)) }
+            runBlocking {
+              userSettingsRepository.setAppLanguage(AppLanguage.fromCode(languageCode))
+            }
           }
         }
       }
