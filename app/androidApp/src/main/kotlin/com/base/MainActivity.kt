@@ -168,15 +168,14 @@ class MainActivity : ComponentActivity() {
    * matches the stored one, so this does not loop.
    */
   private fun restartIfLanguageChanged(language: AppLanguage) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    if (language == attachedLanguage) return
-    val intent =
-        packageManager.getLaunchIntentForPackage(packageName)?.apply {
-          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        } ?: return
-    startActivity(intent)
-    finish()
-    Process.killProcess(Process.myPid())
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && language != attachedLanguage) {
+      packageManager.getLaunchIntentForPackage(packageName)?.let { intent ->
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        startActivity(intent)
+        finish()
+        Process.killProcess(Process.myPid())
+      }
+    }
   }
 
   companion object {
