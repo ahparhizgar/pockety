@@ -80,6 +80,8 @@ class HomeTest : BehaviorSpec() {
         }
 
         Then("onEnableSmsTrackingClicked stays on Home when the permissions are denied") {
+          // The flag is shared across leaves and an earlier leaf already set it.
+          openInboxClicked = false
           component.onEnableSmsTrackingClicked()
           testCoroutineScheduler.advanceUntilIdle()
           openInboxClicked shouldBe false
