@@ -131,18 +131,20 @@ class MainActivity : ComponentActivity() {
    * the activity is recreated for the new locale.
    */
   private fun reconcileSystemLocale() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    if (reconciledInThisProcess) return
-    reconciledInThisProcess = true
-    val localeManager = getSystemService(LocaleManager::class.java) ?: return
-    val systemLocales = localeManager.applicationLocales
-    if (systemLocales.isEmpty) {
-      val language = runBlocking { userSettingsRepository.appLanguage.first() }
-      localeManager.setApplicationLocales(LocaleList.forLanguageTags(language.code))
-    } else {
-      val languageCode = systemLocales.get(0)?.language
-      if (languageCode != null) {
-        runBlocking { userSettingsRepository.setAppLanguage(AppLanguage.fromCode(languageCode)) }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !reconciledInThisProcess) {
+      reconciledInThisProcess = true
+      val localeManager = getSystemService(LocaleManager::class.java)
+      if (localeManager != null) {
+        val systemLocales = localeManager.applicationLocales
+        if (systemLocales.isEmpty) {
+          val language = runBlocking { userSettingsRepository.appLanguage.first() }
+          localeManager.setApplicationLocales(LocaleList.forLanguageTags(language.code))
+        } else {
+          val languageCode = systemLocales.get(0)?.language
+          if (languageCode != null) {
+            runBlocking { userSettingsRepository.setAppLanguage(AppLanguage.fromCode(languageCode)) }
+          }
+        }
       }
     }
   }
