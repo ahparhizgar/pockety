@@ -1,14 +1,17 @@
 package com.base
 
 import android.app.LocaleManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.LocaleList
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.lifecycleScope
 import com.arkivanov.decompose.retainedComponent
 import com.base.component.defaultCContext
 import com.base.feature.root.FakeRootComponent
@@ -22,7 +25,9 @@ import com.base.permission.PermissionController
 import com.base.ui.ScreenPreviews
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
@@ -42,9 +47,18 @@ class MainActivity : ComponentActivity() {
         )
       }
 
+  override fun attachBaseContext(newBase: Context) {
+    // Wrap the activity context with the app language, so string resources
+    // resolve in it from the first frame on every Android version.
+    val language = runBlocking { userSettingsRepository.appLanguage.first() }
+    super.attachBaseContext(newBase.withAppLanguage(language))
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+
+    reconcileSystemLocale()
 
     (permissionController as? AndroidPermissionController)?.attach(
         this,
@@ -56,9 +70,12 @@ class MainActivity : ComponentActivity() {
     val root = retainedComponent { factory.create(defaultCContext(it, permissionController)) }
 
     if (savedInstanceState == null) handleIntent(intent)
-    syncSystemLocale()
 
     setContent { RootScreen(root) }
+
+    lifecycleScope.launch {
+      userSettingsRepository.appLanguage.collect { language -> pushLanguageToSystem(language) }
+    }
   }
 
   override fun onNewIntent(intent: Intent) {
@@ -99,6 +116,38 @@ class MainActivity : ComponentActivity() {
   override fun onDestroy() {
     super.onDestroy()
     (permissionController as? AndroidPermissionController)?.detach()
+  }
+
+  /**
+   * Runs before the root component reads the settings, on Android 13+. When the user picked a
+   * per-app language in the system settings, it is folded into the app settings; when none was
+   * picked (system default), the system per-app locale is initialized from the app language, so
+   * the system and the app agree from the first launch on.
+   */
+  private fun reconcileSystemLocale() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val localeManager = getSystemService(LocaleManager::class.java) ?: return
+    val systemLocales = localeManager.applicationLocales
+    if (systemLocales.isEmpty) {
+      val language = runBlocking { userSettingsRepository.appLanguage.first() }
+      localeManager.setApplicationLocales(LocaleList.forLanguageTags(language.code))
+    } else {
+      val languageCode = systemLocales.get(0)?.language
+      if (languageCode != null) {
+        runBlocking {
+          userSettingsRepository.setAppLanguage(AppLanguage.fromCode(languageCode))
+        }
+      }
+    }
+  }
+
+  /** Mirrors an in-app language change into the system per-app locale, on Android 13+. */
+  private fun pushLanguageToSystem(language: AppLanguage) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val localeManager = getSystemService(LocaleManager::class.java) ?: return
+    if (localeManager.applicationLocales.get(0)?.language != language.code) {
+      localeManager.setApplicationLocales(LocaleList.forLanguageTags(language.code))
+    }
   }
 
   private fun syncSystemLocale() {

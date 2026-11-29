@@ -1,6 +1,5 @@
 package com.base.di
 
-import com.base.datastore.createDataStore
 import com.base.db.AppDatabase
 import com.base.db.AppDatabaseBuilderFactory
 import com.base.db.CandidateExpenseRepository
@@ -41,7 +40,6 @@ fun appModule() = module {
 
 fun othersModule() = module {
   factoryOf(::createHttpClient)
-  singleOf(::createDataStore)
   singleOf(::InitialSmsImport)
   singleOf(::DataStoreSmsImportHistory).bind<SmsImportHistory>()
   singleOf(::KtorSmsRemoteConfigFetcher).bind<SmsRemoteConfigFetcher>()

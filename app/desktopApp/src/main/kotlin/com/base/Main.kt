@@ -14,10 +14,12 @@ import com.arkivanov.decompose.extensions.compose.lifecycle.LifecycleController
 import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.base.component.DefaultCContext
+import com.base.datastore.createDataStore
 import com.base.di.appModule
 import com.base.feature.root.RootComponentFactory
 import javax.swing.SwingUtilities
 import org.koin.core.context.GlobalContext.startKoin
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
 fun main(vararg args: String) {
@@ -25,7 +27,12 @@ fun main(vararg args: String) {
   println(args.joinToString())
   val koin = startKoin {
     modules(appModule())
-    modules(module { single { DataDir(".") } })
+    modules(
+        module {
+          single { DataDir(".") }
+          singleOf(::createDataStore)
+        }
+    )
   }
       .koin
 
