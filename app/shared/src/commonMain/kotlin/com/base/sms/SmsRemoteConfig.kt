@@ -32,6 +32,7 @@ class SmsRemoteRules(config: SmsRemoteConfig = SmsRemoteConfig()) {
   private companion object {
     fun compilePattern(pattern: String): Regex? = runCatching {
       Regex(pattern, RegexOption.IGNORE_CASE)
-    }.getOrNull()
+    }
+        .getOrNull()
   }
 }

@@ -80,7 +80,8 @@ class DefaultSmsRemoteConfigStore(
 
   private fun decodeOrNull(text: String): SmsRemoteConfig? = runCatching {
     json.decodeFromString<SmsRemoteConfig>(text)
-  }.getOrNull()
+  }
+      .getOrNull()
 
   private companion object {
     val REFRESH_INTERVAL_MS = 1.days.inWholeMilliseconds

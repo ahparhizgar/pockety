@@ -4,13 +4,13 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import com.base.sms.BankSms
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import com.base.sms.ReceivedSms
 import com.base.sms.SmsImportHistory
 import com.base.sms.SmsInboxReader
 import com.base.sms.SmsInboxResult
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class FakeSmsInboxReader : SmsInboxReader {
   var latest: BankSms? = null
@@ -27,9 +27,7 @@ class FakePreferencesDataStore : DataStore<Preferences> {
 
   override val data: Flow<Preferences> = state
 
-  override suspend fun updateData(
-      transform: suspend (t: Preferences) -> Preferences
-  ): Preferences {
+  override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
     val updated = transform(state.value)
     state.value = updated
     return updated
