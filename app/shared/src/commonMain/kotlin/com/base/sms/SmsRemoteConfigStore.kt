@@ -52,8 +52,8 @@ interface SmsRemoteConfigStore {
 class DefaultSmsRemoteConfigStore(
     private val dataStore: DataStore<Preferences>,
     private val fetcher: SmsRemoteConfigFetcher,
-    private val url: String = SMS_REMOTE_CONFIG_URL,
 ) : SmsRemoteConfigStore {
+  private val url: String = SMS_REMOTE_CONFIG_URL
   private val configKey = stringPreferencesKey("sms_remote_config_json")
   private val lastAttemptKey = longPreferencesKey("sms_remote_config_last_attempt_ms")
   private val json = Json { ignoreUnknownKeys = true }
