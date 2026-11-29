@@ -58,4 +58,17 @@ class UserSettingsRepositoryTest {
     repository.setAppLanguage(AppLanguage.ENGLISH)
     repository.appLanguage.first() shouldBe AppLanguage.ENGLISH
   }
+
+  @Test
+  fun `datastore repository defaults to the persian calendar`() = runTest {
+    val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
+    repository.calendarType.first() shouldBe CalendarType.PERSIAN
+  }
+
+  @Test
+  fun `datastore repository keeps the calendar the user picked`() = runTest {
+    val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
+    repository.setCalendarType(CalendarType.GREGORIAN)
+    repository.calendarType.first() shouldBe CalendarType.GREGORIAN
+  }
 }
