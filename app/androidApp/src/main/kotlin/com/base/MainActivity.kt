@@ -71,7 +71,10 @@ class MainActivity : ComponentActivity() {
     val factory: RootComponentFactory by inject()
     val root = retainedComponent { factory.create(defaultCContext(it, permissionController)) }
 
-    if (savedInstanceState == null) handleIntent(intent)
+    // An intent redelivered from Recents (launched from history) was already
+    // consumed when it first opened the app; handling it again would repeat
+    // its navigation on every reopen.
+    if (savedInstanceState == null && !isLaunchedFromHistory(intent)) handleIntent(intent)
 
     setContent { RootScreen(root) }
 
@@ -89,6 +92,9 @@ class MainActivity : ComponentActivity() {
     handleIntent(intent)
   }
 
+  private fun isLaunchedFromHistory(intent: Intent?): Boolean =
+      intent != null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+
   private fun handleIntent(intent: Intent?) {
     when (intent?.action) {
       ACTION_NEW_EXPENSE -> navigationActionBus.emit(NavigationAction.OpenNewExpense)
@@ -105,7 +111,23 @@ class MainActivity : ComponentActivity() {
         }
       }
     }
-    intent?.action = null
+    consumeIntent(intent)
+  }
+
+  /**
+   * Consumes the intent by replacing the activity's intent with a copy that carries no action and
+   * no navigation extras, so any later redelivery of the activity's intent is inert.
+   */
+  private fun consumeIntent(intent: Intent?) {
+    if (intent != null) {
+      setIntent(
+          Intent(intent).apply {
+            action = null
+            removeExtra(EXTRA_NAV_CANDIDATE_ID)
+            removeExtra(EXTRA_NAV_AMOUNT)
+          }
+      )
+    }
   }
 
   override fun onResume() {
