@@ -131,6 +131,7 @@ class DataStoreUserSettingsRepository(
   }
 }
 
+@Suppress("LongParameterList")
 class FakeUserSettingsRepository(
     initialCalendarType: CalendarType = CalendarType.GREGORIAN,
     initialCurrencyType: CurrencyType = CurrencyType.TOMANS,
