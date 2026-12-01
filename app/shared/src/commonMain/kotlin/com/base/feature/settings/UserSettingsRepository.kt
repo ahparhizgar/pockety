@@ -16,7 +16,10 @@ enum class CurrencyType {
   RIALS,
 }
 
-/** The time window the analytics page aggregates over. LAST_DAYS is a rolling window of the most recent days. */
+/**
+ * The time window the analytics page aggregates over. LAST_DAYS is a rolling window of the most
+ * recent days.
+ */
 enum class AnalyticsPeriodMode {
   MONTHLY,
   WEEKLY,

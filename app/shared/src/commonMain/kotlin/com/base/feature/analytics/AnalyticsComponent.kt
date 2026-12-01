@@ -242,7 +242,8 @@ class DefaultAnalyticsComponent(
 
   private fun weekStart(date: CalendarDate): CalendarDate {
     val dayOfWeek = activeCalendar.getDayOfWeek(date)
-    val offset = (dayOfWeek.ordinal - activeCalendar.firstDayOfWeek.ordinal + DAYS_IN_WEEK) % DAYS_IN_WEEK
+    val offset =
+        (dayOfWeek.ordinal - activeCalendar.firstDayOfWeek.ordinal + DAYS_IN_WEEK) % DAYS_IN_WEEK
     return activeCalendar.addDays(date, -offset)
   }
 

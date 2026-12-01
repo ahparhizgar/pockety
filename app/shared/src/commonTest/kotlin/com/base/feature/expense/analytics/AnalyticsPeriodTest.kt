@@ -132,9 +132,10 @@ class AnalyticsPeriodTest : BehaviorSpec() {
       val onExpenseClickCallback by testValue { FakeCallback1<Long>() }
 
       val timeZone = TimeZone.currentSystemDefault()
-      val currentYear = Clock.System.now().toEpochMilliseconds().let {
-        GregorianCalendar.toCalendarDate(it, timeZone).year
-      }
+      val currentYear =
+          Clock.System.now().toEpochMilliseconds().let {
+            GregorianCalendar.toCalendarDate(it, timeZone).year
+          }
 
       fun midYearInstant(year: Int): Instant =
           LocalDate(year, 6, 15).atTime(12, 0).toInstant(timeZone)

@@ -108,6 +108,8 @@ import pockety.app.shared.generated.resources.analytics_june
 import pockety.app.shared.generated.resources.analytics_june_fa
 import pockety.app.shared.generated.resources.analytics_khordad
 import pockety.app.shared.generated.resources.analytics_khordad_fa
+import pockety.app.shared.generated.resources.analytics_last_days_subtitle
+import pockety.app.shared.generated.resources.analytics_last_days_subtitle_fa
 import pockety.app.shared.generated.resources.analytics_march
 import pockety.app.shared.generated.resources.analytics_march_fa
 import pockety.app.shared.generated.resources.analytics_may
@@ -118,8 +120,6 @@ import pockety.app.shared.generated.resources.analytics_month_year
 import pockety.app.shared.generated.resources.analytics_month_year_fa
 import pockety.app.shared.generated.resources.analytics_mordad
 import pockety.app.shared.generated.resources.analytics_mordad_fa
-import pockety.app.shared.generated.resources.analytics_last_days_subtitle
-import pockety.app.shared.generated.resources.analytics_last_days_subtitle_fa
 import pockety.app.shared.generated.resources.analytics_next_month_action_fa
 import pockety.app.shared.generated.resources.analytics_no_expenses_month_fa
 import pockety.app.shared.generated.resources.analytics_no_expenses_period
