@@ -248,8 +248,7 @@ class DefaultAnalyticsComponent(
         AnalyticsPeriodMode.MONTHLY -> activeCalendar.addMonths(anchor, delta)
         AnalyticsPeriodMode.YEARLY -> activeCalendar.addYears(anchor, delta)
         AnalyticsPeriodMode.WEEKLY -> activeCalendar.addDays(anchor, delta * DAYS_IN_WEEK)
-        AnalyticsPeriodMode.LAST_DAYS ->
-            activeCalendar.addDays(anchor, delta * lastDaysWindow)
+        AnalyticsPeriodMode.LAST_DAYS -> activeCalendar.addDays(anchor, delta * lastDaysWindow)
       }
 
   private fun weekStart(date: CalendarDate): CalendarDate {
