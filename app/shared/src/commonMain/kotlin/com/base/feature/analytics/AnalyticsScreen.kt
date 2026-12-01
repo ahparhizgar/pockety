@@ -393,32 +393,47 @@ private fun PeriodTitleBlock(
         )
       }
     }
-    DropdownMenu(
+    PeriodModeMenu(
+        component = component,
+        state = state,
         expanded = menuExpanded,
-        onDismissRequest = { menuExpanded = false },
-    ) {
-      AnalyticsPeriodMode.entries.forEach { mode ->
-        DropdownMenuItem(
-            text = { Text(text = periodModeLabel(mode)) },
-            trailingIcon =
-                if (mode == state.periodMode) {
-                  {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                  }
-                } else {
-                  null
-                },
-            onClick = {
-              menuExpanded = false
-              component.onPeriodModeSelected(mode)
-            },
-            modifier = Modifier.testTag("period-option-${mode.name}"),
-        )
-      }
+        onDismiss = { menuExpanded = false },
+    )
+  }
+}
+
+@Composable
+private fun PeriodModeMenu(
+    component: AnalyticsComponent,
+    state: AnalyticsState,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+) {
+  DropdownMenu(
+      expanded = expanded,
+      onDismissRequest = onDismiss,
+  ) {
+    AnalyticsPeriodMode.entries.forEach { mode ->
+      DropdownMenuItem(
+          text = { Text(text = periodModeLabel(mode)) },
+          trailingIcon =
+              if (mode == state.periodMode) {
+                {
+                  Icon(
+                      imageVector = Icons.Default.Check,
+                      contentDescription = null,
+                      modifier = Modifier.size(18.dp),
+                  )
+                }
+              } else {
+                null
+              },
+          onClick = {
+            onDismiss()
+            component.onPeriodModeSelected(mode)
+          },
+          modifier = Modifier.testTag("period-option-${mode.name}"),
+      )
     }
   }
 }

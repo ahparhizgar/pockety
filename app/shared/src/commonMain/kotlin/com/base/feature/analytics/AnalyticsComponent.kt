@@ -70,6 +70,7 @@ data class AnalyticsCategorySpendingUiModel(
     val percentage: Int,
 )
 
+@Suppress("MagicNumber")
 data class AnalyticsState(
     val calendarType: CalendarType = CalendarType.GREGORIAN,
     val periodMode: AnalyticsPeriodMode = AnalyticsPeriodMode.MONTHLY,
