@@ -357,7 +357,7 @@ class AnalyticsPeriodTest : BehaviorSpec() {
 
       When("user selects the weekly period mode") {
         beforeEach {
-          component.onPeriodModeSelected(AnalyticsPeriodMode.WEEKLY)
+          component.onPeriodModeSelected(AnalyticsPeriodMode.WEEKLY, 30)
           testCoroutineScheduler.advanceUntilIdle()
         }
 
@@ -375,6 +375,117 @@ class AnalyticsPeriodTest : BehaviorSpec() {
                   )
           testCoroutineScheduler.advanceUntilIdle()
           recreated.state.value.periodMode shouldBe AnalyticsPeriodMode.WEEKLY
+        }
+      }
+
+      When("user selects the last days mode with a custom window") {
+        beforeEach {
+          component.onPeriodModeSelected(AnalyticsPeriodMode.LAST_DAYS, 7)
+          testCoroutineScheduler.advanceUntilIdle()
+        }
+
+        Then("the state uses the custom window") {
+          component.state.value.periodMode shouldBe AnalyticsPeriodMode.LAST_DAYS
+          component.state.value.lastDaysWindow shouldBe 7
+        }
+
+        Then("a newly created component starts with the same mode and window") {
+          val recreated =
+              koin
+                  .get<AnalyticsComponentFactory>()
+                  .create(
+                      cContext = TestCContext(),
+                      onExpenseClick = onExpenseClickCallback,
+                  )
+          testCoroutineScheduler.advanceUntilIdle()
+          recreated.state.value.periodMode shouldBe AnalyticsPeriodMode.LAST_DAYS
+          recreated.state.value.lastDaysWindow shouldBe 7
+        }
+      }
+    }
+
+    Given("AnalyticsComponent in last days mode with a custom 7 day window") {
+      val koin by integrationKoin()
+      val userSettingsRepository by testValue { koin.get<UserSettingsRepository>() }
+      val expenseDao by testValue { koin.get<ExpenseDao>() }
+      val onExpenseClickCallback by testValue { FakeCallback1<Long>() }
+
+      val timeZone = TimeZone.currentSystemDefault()
+      val now = Clock.System.now()
+
+      fun instantDaysAgo(days: Int): Instant {
+        val today = GregorianCalendar.toCalendarDate(now.toEpochMilliseconds(), timeZone)
+        val date = GregorianCalendar.addDays(today, -days)
+        return Instant.fromEpochMilliseconds(
+            GregorianCalendar.toEpochMillis(date, timeZone) + 12.hours.inWholeMilliseconds
+        )
+      }
+
+      val component: AnalyticsComponent by testValue {
+        koin
+            .get<AnalyticsComponentFactory>()
+            .create(
+                cContext = TestCContext(),
+                onExpenseClick = onExpenseClickCallback,
+            )
+      }
+
+      beforeEach {
+        userSettingsRepository.setAnalyticsPeriodMode(AnalyticsPeriodMode.LAST_DAYS)
+        userSettingsRepository.setAnalyticsLastDaysWindow(7)
+        expenseDao.insertExpense(
+            FakeExpenseFactory.create(
+                id = 1,
+                amount = 50_000,
+                description = "Today",
+                createdAt = now,
+            )
+        )
+        expenseDao.insertExpense(
+            FakeExpenseFactory.create(
+                id = 2,
+                amount = 70_000,
+                description = "Five days ago",
+                createdAt = instantDaysAgo(5),
+            )
+        )
+        expenseDao.insertExpense(
+            FakeExpenseFactory.create(
+                id = 3,
+                amount = 90_000,
+                description = "Ten days ago",
+                createdAt = instantDaysAgo(10),
+            )
+        )
+        testCoroutineScheduler.advanceUntilIdle()
+      }
+
+      When("initialized") {
+        Then("outflow sums only the last 7 days") {
+          component.state.value.monthlyOutflow shouldBe 120_000
+        }
+
+        Then("previous period outflow sums the 7 days before the window") {
+          component.state.value.previousMonthOutflow shouldBe 90_000
+        }
+
+        Then("the window spans 7 days ending today") {
+          val state = component.state.value
+          state.lastDaysWindow shouldBe 7
+          val startMs = GregorianCalendar.toEpochMillis(state.periodStart, timeZone)
+          val endMs = GregorianCalendar.toEpochMillis(state.periodEnd, timeZone)
+          (endMs - startMs) shouldBe 6 * 24 * 60 * 60 * 1000L
+        }
+      }
+
+      When("user navigates to the previous period") {
+        beforeEach {
+          component.onPreviousPeriodClicked()
+          testCoroutineScheduler.advanceUntilIdle()
+        }
+
+        Then("the window shifts back by 7 days") {
+          component.state.value.monthlyOutflow shouldBe 90_000
         }
       }
     }

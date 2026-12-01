@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.base.calendar.CalendarType
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +28,9 @@ enum class AnalyticsPeriodMode {
   LAST_DAYS,
 }
 
+/** Default length, in days, of the rolling LAST_DAYS analytics window. */
+const val DEFAULT_ANALYTICS_LAST_DAYS_WINDOW = 30
+
 interface UserSettingsRepository {
   val calendarType: Flow<CalendarType>
   val currencyType: Flow<CurrencyType>
@@ -34,6 +38,7 @@ interface UserSettingsRepository {
   val appLanguage: Flow<AppLanguage>
   val defaultCategoriesSeeded: Flow<Boolean>
   val analyticsPeriodMode: Flow<AnalyticsPeriodMode>
+  val analyticsLastDaysWindow: Flow<Int>
 
   suspend fun setCalendarType(type: CalendarType)
 
@@ -46,6 +51,8 @@ interface UserSettingsRepository {
   suspend fun setDefaultCategoriesSeeded()
 
   suspend fun setAnalyticsPeriodMode(mode: AnalyticsPeriodMode)
+
+  suspend fun setAnalyticsLastDaysWindow(days: Int)
 }
 
 class DataStoreUserSettingsRepository(
@@ -57,6 +64,7 @@ class DataStoreUserSettingsRepository(
   private val appLanguageKey = stringPreferencesKey("app_language")
   private val defaultCategoriesSeededKey = booleanPreferencesKey("default_categories_seeded")
   private val analyticsPeriodModeKey = stringPreferencesKey("analytics_period_mode")
+  private val analyticsLastDaysWindowKey = intPreferencesKey("analytics_last_days_window")
 
   override val calendarType: Flow<CalendarType> =
       dataStore.data.map { preferences ->
@@ -112,6 +120,15 @@ class DataStoreUserSettingsRepository(
   override suspend fun setAnalyticsPeriodMode(mode: AnalyticsPeriodMode) {
     dataStore.edit { preferences -> preferences[analyticsPeriodModeKey] = mode.name }
   }
+
+  override val analyticsLastDaysWindow: Flow<Int> =
+      dataStore.data.map { preferences ->
+        preferences[analyticsLastDaysWindowKey] ?: DEFAULT_ANALYTICS_LAST_DAYS_WINDOW
+      }
+
+  override suspend fun setAnalyticsLastDaysWindow(days: Int) {
+    dataStore.edit { preferences -> preferences[analyticsLastDaysWindowKey] = days }
+  }
 }
 
 class FakeUserSettingsRepository(
@@ -121,6 +138,7 @@ class FakeUserSettingsRepository(
     initialAppLanguage: AppLanguage = AppLanguage.ENGLISH,
     initialDefaultCategoriesSeeded: Boolean = false,
     initialAnalyticsPeriodMode: AnalyticsPeriodMode = AnalyticsPeriodMode.MONTHLY,
+    initialAnalyticsLastDaysWindow: Int = DEFAULT_ANALYTICS_LAST_DAYS_WINDOW,
 ) : UserSettingsRepository {
   private val _calendarType = MutableStateFlow(initialCalendarType)
   override val calendarType: Flow<CalendarType> = _calendarType
@@ -139,6 +157,9 @@ class FakeUserSettingsRepository(
 
   private val _analyticsPeriodMode = MutableStateFlow(initialAnalyticsPeriodMode)
   override val analyticsPeriodMode: Flow<AnalyticsPeriodMode> = _analyticsPeriodMode
+
+  private val _analyticsLastDaysWindow = MutableStateFlow(initialAnalyticsLastDaysWindow)
+  override val analyticsLastDaysWindow: Flow<Int> = _analyticsLastDaysWindow
 
   override suspend fun setCalendarType(type: CalendarType) {
     _calendarType.value = type
@@ -162,5 +183,9 @@ class FakeUserSettingsRepository(
 
   override suspend fun setAnalyticsPeriodMode(mode: AnalyticsPeriodMode) {
     _analyticsPeriodMode.value = mode
+  }
+
+  override suspend fun setAnalyticsLastDaysWindow(days: Int) {
+    _analyticsLastDaysWindow.value = days
   }
 }

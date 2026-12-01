@@ -17,6 +17,7 @@ import com.base.db.ExpenseEntity
 import com.base.db.ExpenseRepository
 import com.base.feature.settings.AnalyticsPeriodMode
 import com.base.feature.settings.AppLanguage
+import com.base.feature.settings.DEFAULT_ANALYTICS_LAST_DAYS_WINDOW
 import com.base.feature.settings.UserSettingsRepository
 import com.base.ui.money.localizeDigits
 import kotlin.math.roundToInt
@@ -30,9 +31,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 private const val PERCENT_WHOLE = 100.0
-
-/** Number of days in the rolling LAST_DAYS analytics window. */
-const val ANALYTICS_LAST_DAYS_WINDOW = 30
 
 private const val DAYS_IN_WEEK = 7
 
@@ -74,6 +72,8 @@ data class AnalyticsCategorySpendingUiModel(
 data class AnalyticsState(
     val calendarType: CalendarType = CalendarType.GREGORIAN,
     val periodMode: AnalyticsPeriodMode = AnalyticsPeriodMode.MONTHLY,
+    /** Length, in days, of the rolling window used in LAST_DAYS mode. */
+    val lastDaysWindow: Int = DEFAULT_ANALYTICS_LAST_DAYS_WINDOW,
     /** First day of the selected period (inclusive). */
     val periodStart: CalendarDate = CalendarDate(2026, 1, 1, CalendarType.GREGORIAN),
     /** Last day of the selected period (inclusive). */
@@ -104,7 +104,7 @@ interface AnalyticsComponent {
 
   fun onNextPeriodClicked()
 
-  fun onPeriodModeSelected(mode: AnalyticsPeriodMode)
+  fun onPeriodModeSelected(mode: AnalyticsPeriodMode, lastDaysWindow: Int)
 
   fun onExpenseClicked(id: Long)
 }
@@ -131,6 +131,7 @@ class DefaultAnalyticsComponent(
 
   private val timeZone = TimeZone.currentSystemDefault()
   private var periodMode: AnalyticsPeriodMode = AnalyticsPeriodMode.MONTHLY
+  private var lastDaysWindow: Int = DEFAULT_ANALYTICS_LAST_DAYS_WINDOW
 
   /** A date inside the selected period; the period range is derived from it and [periodMode]. */
   private var anchorDate: CalendarDate =
@@ -148,10 +149,16 @@ class DefaultAnalyticsComponent(
             categoryRepository.observeCategories(),
             userSettingsRepository.calendarType,
             userSettingsRepository.appLanguage,
-            userSettingsRepository.analyticsPeriodMode,
-        ) { expenses, categories, type, language, mode ->
+            combine(
+                userSettingsRepository.analyticsPeriodMode,
+                userSettingsRepository.analyticsLastDaysWindow,
+            ) { mode, window ->
+              mode to window
+            },
+        ) { expenses, categories, type, language, periodSettings ->
           appLanguage = language
-          periodMode = mode
+          periodMode = periodSettings.first
+          lastDaysWindow = periodSettings.second
           rawExpenses = expenses
           rawCategories = categories
           if (calendarType != type) {
@@ -181,11 +188,15 @@ class DefaultAnalyticsComponent(
     _state.value = buildState()
   }
 
-  override fun onPeriodModeSelected(mode: AnalyticsPeriodMode) {
-    if (mode == periodMode) return
+  override fun onPeriodModeSelected(mode: AnalyticsPeriodMode, lastDaysWindow: Int) {
+    if (mode == periodMode && lastDaysWindow == this.lastDaysWindow) return
     periodMode = mode
+    this.lastDaysWindow = lastDaysWindow
     anchorDate = today()
-    scope.launch { userSettingsRepository.setAnalyticsPeriodMode(mode) }
+    scope.launch {
+      userSettingsRepository.setAnalyticsPeriodMode(mode)
+      userSettingsRepository.setAnalyticsLastDaysWindow(lastDaysWindow)
+    }
     _state.value = buildState()
   }
 
@@ -216,7 +227,7 @@ class DefaultAnalyticsComponent(
         }
         AnalyticsPeriodMode.LAST_DAYS -> {
           val end = activeCalendar.addDays(anchor, 1)
-          PeriodRange(activeCalendar.addDays(end, -ANALYTICS_LAST_DAYS_WINDOW), end)
+          PeriodRange(activeCalendar.addDays(end, -lastDaysWindow), end)
         }
       }
 
@@ -227,7 +238,7 @@ class DefaultAnalyticsComponent(
           AnalyticsPeriodMode.MONTHLY -> activeCalendar.addMonths(end, -1)
           AnalyticsPeriodMode.YEARLY -> activeCalendar.addYears(end, -1)
           AnalyticsPeriodMode.WEEKLY -> activeCalendar.addDays(end, -DAYS_IN_WEEK)
-          AnalyticsPeriodMode.LAST_DAYS -> activeCalendar.addDays(end, -ANALYTICS_LAST_DAYS_WINDOW)
+          AnalyticsPeriodMode.LAST_DAYS -> activeCalendar.addDays(end, -lastDaysWindow)
         }
     return PeriodRange(start, end)
   }
@@ -238,7 +249,7 @@ class DefaultAnalyticsComponent(
         AnalyticsPeriodMode.YEARLY -> activeCalendar.addYears(anchor, delta)
         AnalyticsPeriodMode.WEEKLY -> activeCalendar.addDays(anchor, delta * DAYS_IN_WEEK)
         AnalyticsPeriodMode.LAST_DAYS ->
-            activeCalendar.addDays(anchor, delta * ANALYTICS_LAST_DAYS_WINDOW)
+            activeCalendar.addDays(anchor, delta * lastDaysWindow)
       }
 
   private fun weekStart(date: CalendarDate): CalendarDate {
@@ -272,6 +283,7 @@ class DefaultAnalyticsComponent(
     return AnalyticsState(
         calendarType = calendarType,
         periodMode = periodMode,
+        lastDaysWindow = lastDaysWindow,
         periodStart = range.start,
         periodEnd = activeCalendar.addDays(range.endExclusive, -1),
         previousPeriodStart = previousRange.start,
@@ -453,6 +465,7 @@ object FakeAnalyticsStateFactory {
   fun create(
       calendarType: CalendarType = CalendarType.GREGORIAN,
       periodMode: AnalyticsPeriodMode = AnalyticsPeriodMode.MONTHLY,
+      lastDaysWindow: Int = DEFAULT_ANALYTICS_LAST_DAYS_WINDOW,
       periodStart: CalendarDate = CalendarDate(2026, 10, 1, CalendarType.GREGORIAN),
       periodEnd: CalendarDate = CalendarDate(2026, 10, 31, CalendarType.GREGORIAN),
       previousPeriodStart: CalendarDate = CalendarDate(2026, 9, 1, CalendarType.GREGORIAN),
@@ -469,6 +482,7 @@ object FakeAnalyticsStateFactory {
     return AnalyticsState(
         calendarType = calendarType,
         periodMode = periodMode,
+        lastDaysWindow = lastDaysWindow,
         periodStart = periodStart,
         periodEnd = periodEnd,
         previousPeriodStart = previousPeriodStart,
@@ -496,7 +510,7 @@ class FakeAnalyticsComponent(
 
   override fun onNextPeriodClicked() {}
 
-  override fun onPeriodModeSelected(mode: AnalyticsPeriodMode) {}
+  override fun onPeriodModeSelected(mode: AnalyticsPeriodMode, lastDaysWindow: Int) {}
 
   override fun onExpenseClicked(id: Long) {
     onExpenseClick(id)

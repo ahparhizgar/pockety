@@ -22,11 +22,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -108,8 +105,8 @@ import pockety.app.shared.generated.resources.analytics_june
 import pockety.app.shared.generated.resources.analytics_june_fa
 import pockety.app.shared.generated.resources.analytics_khordad
 import pockety.app.shared.generated.resources.analytics_khordad_fa
-import pockety.app.shared.generated.resources.analytics_last_days_subtitle
-import pockety.app.shared.generated.resources.analytics_last_days_subtitle_fa
+import pockety.app.shared.generated.resources.analytics_last_days_subtitle_format
+import pockety.app.shared.generated.resources.analytics_last_days_subtitle_format_fa
 import pockety.app.shared.generated.resources.analytics_march
 import pockety.app.shared.generated.resources.analytics_march_fa
 import pockety.app.shared.generated.resources.analytics_may
@@ -132,16 +129,10 @@ import pockety.app.shared.generated.resources.analytics_ordibehesht
 import pockety.app.shared.generated.resources.analytics_ordibehesht_fa
 import pockety.app.shared.generated.resources.analytics_other_date
 import pockety.app.shared.generated.resources.analytics_other_date_fa
-import pockety.app.shared.generated.resources.analytics_period_last_days
-import pockety.app.shared.generated.resources.analytics_period_last_days_fa
-import pockety.app.shared.generated.resources.analytics_period_monthly
-import pockety.app.shared.generated.resources.analytics_period_monthly_fa
-import pockety.app.shared.generated.resources.analytics_period_weekly
-import pockety.app.shared.generated.resources.analytics_period_weekly_fa
-import pockety.app.shared.generated.resources.analytics_period_yearly
-import pockety.app.shared.generated.resources.analytics_period_yearly_fa
-import pockety.app.shared.generated.resources.analytics_previous_last_days
-import pockety.app.shared.generated.resources.analytics_previous_last_days_fa
+import pockety.app.shared.generated.resources.analytics_period_last_days_format
+import pockety.app.shared.generated.resources.analytics_period_last_days_format_fa
+import pockety.app.shared.generated.resources.analytics_previous_last_days_format
+import pockety.app.shared.generated.resources.analytics_previous_last_days_format_fa
 import pockety.app.shared.generated.resources.analytics_previous_month_action_fa
 import pockety.app.shared.generated.resources.analytics_previous_week
 import pockety.app.shared.generated.resources.analytics_previous_week_fa
@@ -403,46 +394,15 @@ private fun PeriodTitleBlock(
         )
       }
     }
-    PeriodModeMenu(
-        component = component,
-        state = state,
-        expanded = menuExpanded,
-        onDismiss = { menuExpanded = false },
-    )
-  }
-}
-
-@Composable
-private fun PeriodModeMenu(
-    component: AnalyticsComponent,
-    state: AnalyticsState,
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-) {
-  DropdownMenu(
-      expanded = expanded,
-      onDismissRequest = onDismiss,
-  ) {
-    AnalyticsPeriodMode.entries.forEach { mode ->
-      DropdownMenuItem(
-          text = { Text(text = periodModeLabel(mode)) },
-          trailingIcon =
-              if (mode == state.periodMode) {
-                {
-                  Icon(
-                      imageVector = Icons.Default.Check,
-                      contentDescription = null,
-                      modifier = Modifier.size(18.dp),
-                  )
-                }
-              } else {
-                null
-              },
-          onClick = {
-            onDismiss()
-            component.onPeriodModeSelected(mode)
+    if (menuExpanded) {
+      AnalyticsPeriodDialog(
+          selectedMode = state.periodMode,
+          lastDaysWindow = state.lastDaysWindow,
+          onConfirm = { mode, days ->
+            menuExpanded = false
+            component.onPeriodModeSelected(mode, days)
           },
-          modifier = Modifier.testTag("period-option-${mode.name}"),
+          onDismissRequest = { menuExpanded = false },
       )
     }
   }
@@ -458,9 +418,11 @@ private fun periodTitleLabel(state: AnalyticsState): String =
           "${analyticsDayMonthLabel(state.periodStart, state.calendarType)} – " +
               analyticsDayMonthLabel(state.periodEnd, state.calendarType)
       AnalyticsPeriodMode.LAST_DAYS ->
-          analyticsStaticText(
-              Res.string.analytics_period_last_days,
-              Res.string.analytics_period_last_days_fa,
+          stringResource(
+              if (LocalAppLanguage.current == AppLanguage.PERSIAN)
+                  Res.string.analytics_period_last_days_format_fa
+              else Res.string.analytics_period_last_days_format,
+              localizedNumber(state.lastDaysWindow),
           )
     }
 
@@ -483,34 +445,11 @@ private fun periodSubtitle(state: AnalyticsState): String =
               Res.string.analytics_yearly_subtitle_fa,
           )
       AnalyticsPeriodMode.LAST_DAYS ->
-          analyticsStaticText(
-              Res.string.analytics_last_days_subtitle,
-              Res.string.analytics_last_days_subtitle_fa,
-          )
-    }
-
-@Composable
-private fun periodModeLabel(mode: AnalyticsPeriodMode): String =
-    when (mode) {
-      AnalyticsPeriodMode.MONTHLY ->
-          analyticsStaticText(
-              Res.string.analytics_period_monthly,
-              Res.string.analytics_period_monthly_fa,
-          )
-      AnalyticsPeriodMode.WEEKLY ->
-          analyticsStaticText(
-              Res.string.analytics_period_weekly,
-              Res.string.analytics_period_weekly_fa,
-          )
-      AnalyticsPeriodMode.YEARLY ->
-          analyticsStaticText(
-              Res.string.analytics_period_yearly,
-              Res.string.analytics_period_yearly_fa,
-          )
-      AnalyticsPeriodMode.LAST_DAYS ->
-          analyticsStaticText(
-              Res.string.analytics_period_last_days,
-              Res.string.analytics_period_last_days_fa,
+          stringResource(
+              if (LocalAppLanguage.current == AppLanguage.PERSIAN)
+                  Res.string.analytics_last_days_subtitle_format_fa
+              else Res.string.analytics_last_days_subtitle_format,
+              localizedNumber(state.lastDaysWindow),
           )
     }
 
@@ -672,9 +611,11 @@ private fun trendPreviousLabel(state: AnalyticsState): String =
               Res.string.analytics_previous_week_fa,
           )
       AnalyticsPeriodMode.LAST_DAYS ->
-          analyticsStaticText(
-              Res.string.analytics_previous_last_days,
-              Res.string.analytics_previous_last_days_fa,
+          stringResource(
+              if (LocalAppLanguage.current == AppLanguage.PERSIAN)
+                  Res.string.analytics_previous_last_days_format_fa
+              else Res.string.analytics_previous_last_days_format,
+              localizedNumber(state.lastDaysWindow),
           )
     }
 

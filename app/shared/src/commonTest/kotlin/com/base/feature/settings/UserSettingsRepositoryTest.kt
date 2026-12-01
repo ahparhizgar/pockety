@@ -60,6 +60,32 @@ class UserSettingsRepositoryTest {
   }
 
   @Test
+  fun `analytics last days window defaults to 30`() = runTest {
+    val repository = FakeUserSettingsRepository()
+    repository.analyticsLastDaysWindow.first() shouldBe 30
+  }
+
+  @Test
+  fun `setting analytics last days window updates flow`() = runTest {
+    val repository = FakeUserSettingsRepository()
+    repository.setAnalyticsLastDaysWindow(7)
+    repository.analyticsLastDaysWindow.first() shouldBe 7
+  }
+
+  @Test
+  fun `datastore repository defaults analytics last days window to 30`() = runTest {
+    val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
+    repository.analyticsLastDaysWindow.first() shouldBe 30
+  }
+
+  @Test
+  fun `datastore repository keeps the analytics last days window the user picked`() = runTest {
+    val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
+    repository.setAnalyticsLastDaysWindow(14)
+    repository.analyticsLastDaysWindow.first() shouldBe 14
+  }
+
+  @Test
   fun `datastore repository defaults analytics period mode to monthly`() = runTest {
     val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
     repository.analyticsPeriodMode.first() shouldBe AnalyticsPeriodMode.MONTHLY
