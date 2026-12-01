@@ -339,7 +339,7 @@ private fun PeriodNavigationRow(
         modifier = Modifier.testTag("prev-month-button"),
     )
 
-    PeriodTitleBlock(component = component, state = state)
+    PeriodTitleBlock(component = component, state = state, modifier = Modifier.weight(1f))
 
     MonthNavPill(
         label = periodNavLabel(state, state.nextPeriodStart),
@@ -355,9 +355,13 @@ private fun PeriodNavigationRow(
 private fun PeriodTitleBlock(
     component: AnalyticsComponent,
     state: AnalyticsState,
+    modifier: Modifier = Modifier,
 ) {
   var menuExpanded by remember { mutableStateOf(false) }
-  Box {
+  Box(
+      modifier = modifier.padding(horizontal = 6.dp),
+      contentAlignment = Alignment.Center,
+  ) {
     Surface(
         onClick = { menuExpanded = true },
         shape = CircleShape,
@@ -373,9 +377,15 @@ private fun PeriodTitleBlock(
         ) {
           Text(
               text = periodTitleLabel(state),
-              style = MaterialTheme.typography.titleLarge,
+              style =
+                  if (state.periodMode == AnalyticsPeriodMode.WEEKLY) {
+                    MaterialTheme.typography.titleMedium
+                  } else {
+                    MaterialTheme.typography.titleLarge
+                  },
               fontWeight = FontWeight.SemiBold,
               color = MaterialTheme.colorScheme.onSurface,
+              maxLines = 1,
               modifier = Modifier.testTag("month-label"),
           )
           Icon(
