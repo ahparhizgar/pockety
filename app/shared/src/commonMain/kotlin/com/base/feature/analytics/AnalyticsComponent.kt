@@ -15,6 +15,7 @@ import com.base.db.CategoryEntity
 import com.base.db.CategoryRepository
 import com.base.db.ExpenseEntity
 import com.base.db.ExpenseRepository
+import com.base.feature.settings.AnalyticsPeriodMode
 import com.base.feature.settings.AppLanguage
 import com.base.feature.settings.UserSettingsRepository
 import com.base.ui.money.localizeDigits
@@ -24,10 +25,16 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 private const val PERCENT_WHOLE = 100.0
+
+/** Number of days in the rolling LAST_DAYS analytics window. */
+const val ANALYTICS_LAST_DAYS_WINDOW = 30
+
+private const val DAYS_IN_WEEK = 7
 
 enum class AnalyticsRelativeDate {
   TODAY,
@@ -65,10 +72,21 @@ data class AnalyticsCategorySpendingUiModel(
 
 data class AnalyticsState(
     val calendarType: CalendarType = CalendarType.GREGORIAN,
+    val periodMode: AnalyticsPeriodMode = AnalyticsPeriodMode.MONTHLY,
+    /** First day of the selected period (inclusive). */
+    val periodStart: CalendarDate = CalendarDate(2026, 1, 1, CalendarType.GREGORIAN),
+    /** Last day of the selected period (inclusive). */
+    val periodEnd: CalendarDate = CalendarDate(2026, 1, 31, CalendarType.GREGORIAN),
+    /** First day of the period right before the selected one. */
+    val previousPeriodStart: CalendarDate = CalendarDate(2025, 12, 1, CalendarType.GREGORIAN),
+    /** First day of the period right after the selected one. */
+    val nextPeriodStart: CalendarDate = CalendarDate(2026, 2, 1, CalendarType.GREGORIAN),
     val selectedYear: Int = 2026,
     val selectedMonth: Int = 1,
     val canNavigateNext: Boolean = false,
+    /** Outflow of the selected period; the name predates the non-monthly period modes. */
     val monthlyOutflow: Long = 0L,
+    /** Outflow of the period right before the selected one, in the same mode. */
     val previousMonthOutflow: Long = 0L,
     val categorySpending: List<AnalyticsCategorySpendingUiModel> = emptyList(),
     val dateGroups: List<AnalyticsDateGroupUiModel> = emptyList(),
@@ -81,9 +99,11 @@ data class AnalyticsState(
 interface AnalyticsComponent {
   val state: Value<AnalyticsState>
 
-  fun onPreviousMonthClicked()
+  fun onPreviousPeriodClicked()
 
-  fun onNextMonthClicked()
+  fun onNextPeriodClicked()
+
+  fun onPeriodModeSelected(mode: AnalyticsPeriodMode)
 
   fun onExpenseClicked(id: Long)
 }
@@ -109,10 +129,11 @@ class DefaultAnalyticsComponent(
   private var activeCalendar: Calendar = GregorianCalendar
 
   private val timeZone = TimeZone.currentSystemDefault()
-  private var currentCalendarDate: CalendarDate =
+  private var periodMode: AnalyticsPeriodMode = AnalyticsPeriodMode.MONTHLY
+
+  /** A date inside the selected period; the period range is derived from it and [periodMode]. */
+  private var anchorDate: CalendarDate =
       activeCalendar.toCalendarDate(Clock.System.now().toEpochMilliseconds(), timeZone)
-  private var selectedYear: Int = currentCalendarDate.year
-  private var selectedMonth: Int = currentCalendarDate.month
 
   private var rawExpenses: List<ExpenseEntity> = emptyList()
   private var rawCategories: List<CategoryEntity> = emptyList()
@@ -126,8 +147,10 @@ class DefaultAnalyticsComponent(
             categoryRepository.observeCategories(),
             userSettingsRepository.calendarType,
             userSettingsRepository.appLanguage,
-        ) { expenses, categories, type, language ->
+            userSettingsRepository.analyticsPeriodMode,
+        ) { expenses, categories, type, language, mode ->
           appLanguage = language
+          periodMode = mode
           rawExpenses = expenses
           rawCategories = categories
           if (calendarType != type) {
@@ -137,10 +160,8 @@ class DefaultAnalyticsComponent(
                   CalendarType.GREGORIAN -> GregorianCalendar
                   CalendarType.PERSIAN -> PersianCalendar
                 }
-            currentCalendarDate =
+            anchorDate =
                 activeCalendar.toCalendarDate(Clock.System.now().toEpochMilliseconds(), timeZone)
-            selectedYear = currentCalendarDate.year
-            selectedMonth = currentCalendarDate.month
           }
           buildState()
         }
@@ -148,24 +169,22 @@ class DefaultAnalyticsComponent(
         .launchIn(scope)
   }
 
-  override fun onPreviousMonthClicked() {
-    val tempDate = CalendarDate(selectedYear, selectedMonth, 1, calendarType)
-    val prevMonthDate = activeCalendar.addMonths(tempDate, -1)
-    selectedYear = prevMonthDate.year
-    selectedMonth = prevMonthDate.month
+  override fun onPreviousPeriodClicked() {
+    anchorDate = shiftPeriod(anchorDate, -1)
     _state.value = buildState()
   }
 
-  override fun onNextMonthClicked() {
-    val canNext =
-        selectedYear < currentCalendarDate.year ||
-            (selectedYear == currentCalendarDate.year && selectedMonth < currentCalendarDate.month)
-    if (!canNext) return
+  override fun onNextPeriodClicked() {
+    if (!canNavigateNext()) return
+    anchorDate = shiftPeriod(anchorDate, 1)
+    _state.value = buildState()
+  }
 
-    val tempDate = CalendarDate(selectedYear, selectedMonth, 1, calendarType)
-    val nextMonthDate = activeCalendar.addMonths(tempDate, 1)
-    selectedYear = nextMonthDate.year
-    selectedMonth = nextMonthDate.month
+  override fun onPeriodModeSelected(mode: AnalyticsPeriodMode) {
+    if (mode == periodMode) return
+    periodMode = mode
+    anchorDate = today()
+    scope.launch { userSettingsRepository.setAnalyticsPeriodMode(mode) }
     _state.value = buildState()
   }
 
@@ -173,41 +192,93 @@ class DefaultAnalyticsComponent(
     onExpenseClick(id)
   }
 
-  private fun buildState(): AnalyticsState {
-    val today = activeCalendar.toCalendarDate(Clock.System.now().toEpochMilliseconds(), timeZone)
-    val canNavigateNext =
-        selectedYear < currentCalendarDate.year ||
-            (selectedYear == currentCalendarDate.year && selectedMonth < currentCalendarDate.month)
+  private fun today(): CalendarDate =
+      activeCalendar.toCalendarDate(Clock.System.now().toEpochMilliseconds(), timeZone)
 
-    val monthExpenses = rawExpenses.filter { expense ->
-      val date = activeCalendar.toCalendarDate(expense.createdAt.toEpochMilliseconds(), timeZone)
-      date.year == selectedYear && date.month == selectedMonth
+  private fun canNavigateNext(): Boolean =
+      periodRange(periodMode, anchorDate).start < periodRange(periodMode, today()).start
+
+  /** The [start, endExclusive) calendar range of the period containing [anchor] in [mode]. */
+  private fun periodRange(mode: AnalyticsPeriodMode, anchor: CalendarDate): PeriodRange =
+      when (mode) {
+        AnalyticsPeriodMode.MONTHLY -> {
+          val start = CalendarDate(anchor.year, anchor.month, 1, calendarType)
+          PeriodRange(start, activeCalendar.addMonths(start, 1))
+        }
+        AnalyticsPeriodMode.YEARLY -> {
+          val start = CalendarDate(anchor.year, 1, 1, calendarType)
+          PeriodRange(start, activeCalendar.addYears(start, 1))
+        }
+        AnalyticsPeriodMode.WEEKLY -> {
+          val start = weekStart(anchor)
+          PeriodRange(start, activeCalendar.addDays(start, DAYS_IN_WEEK))
+        }
+        AnalyticsPeriodMode.LAST_DAYS -> {
+          val end = activeCalendar.addDays(anchor, 1)
+          PeriodRange(activeCalendar.addDays(end, -ANALYTICS_LAST_DAYS_WINDOW), end)
+        }
+      }
+
+  private fun previousPeriodRange(mode: AnalyticsPeriodMode, range: PeriodRange): PeriodRange {
+    val end = range.start
+    val start =
+        when (mode) {
+          AnalyticsPeriodMode.MONTHLY -> activeCalendar.addMonths(end, -1)
+          AnalyticsPeriodMode.YEARLY -> activeCalendar.addYears(end, -1)
+          AnalyticsPeriodMode.WEEKLY -> activeCalendar.addDays(end, -DAYS_IN_WEEK)
+          AnalyticsPeriodMode.LAST_DAYS -> activeCalendar.addDays(end, -ANALYTICS_LAST_DAYS_WINDOW)
+        }
+    return PeriodRange(start, end)
+  }
+
+  private fun shiftPeriod(anchor: CalendarDate, delta: Int): CalendarDate =
+      when (periodMode) {
+        AnalyticsPeriodMode.MONTHLY -> activeCalendar.addMonths(anchor, delta)
+        AnalyticsPeriodMode.YEARLY -> activeCalendar.addYears(anchor, delta)
+        AnalyticsPeriodMode.WEEKLY -> activeCalendar.addDays(anchor, delta * DAYS_IN_WEEK)
+        AnalyticsPeriodMode.LAST_DAYS ->
+            activeCalendar.addDays(anchor, delta * ANALYTICS_LAST_DAYS_WINDOW)
+      }
+
+  private fun weekStart(date: CalendarDate): CalendarDate {
+    val dayOfWeek = activeCalendar.getDayOfWeek(date)
+    val offset = (dayOfWeek.ordinal - activeCalendar.firstDayOfWeek.ordinal + DAYS_IN_WEEK) % DAYS_IN_WEEK
+    return activeCalendar.addDays(date, -offset)
+  }
+
+  private fun expensesIn(range: PeriodRange): List<ExpenseEntity> {
+    val startMs = activeCalendar.toEpochMillis(range.start, timeZone)
+    val endMs = activeCalendar.toEpochMillis(range.endExclusive, timeZone)
+    return rawExpenses.filter { expense ->
+      val ms = expense.createdAt.toEpochMilliseconds()
+      ms >= startMs && ms < endMs
     }
+  }
 
-    val monthlyOutflow = monthExpenses.sumOf { it.amount }
+  private fun buildState(): AnalyticsState {
+    val range = periodRange(periodMode, anchorDate)
+    val previousRange = previousPeriodRange(periodMode, range)
 
-    val previousMonthDate =
-        activeCalendar.addMonths(CalendarDate(selectedYear, selectedMonth, 1, calendarType), -1)
-    val previousMonthOutflow =
-        rawExpenses
-            .filter { expense ->
-              val date =
-                  activeCalendar.toCalendarDate(expense.createdAt.toEpochMilliseconds(), timeZone)
-              date.year == previousMonthDate.year && date.month == previousMonthDate.month
-            }
-            .sumOf { it.amount }
+    val periodExpenses = expensesIn(range)
+    val periodOutflow = periodExpenses.sumOf { it.amount }
+    val previousPeriodOutflow = expensesIn(previousRange).sumOf { it.amount }
 
     val categoriesMap = rawCategories.associateBy { it.id }
-    val categorySpending = buildCategorySpending(monthExpenses, categoriesMap, monthlyOutflow)
-    val dateGroups = buildDateGroups(monthExpenses, categoriesMap, timeZone, today)
+    val categorySpending = buildCategorySpending(periodExpenses, categoriesMap, periodOutflow)
+    val dateGroups = buildDateGroups(periodExpenses, categoriesMap, timeZone, today())
 
     return AnalyticsState(
         calendarType = calendarType,
-        selectedYear = selectedYear,
-        selectedMonth = selectedMonth,
-        canNavigateNext = canNavigateNext,
-        monthlyOutflow = monthlyOutflow,
-        previousMonthOutflow = previousMonthOutflow,
+        periodMode = periodMode,
+        periodStart = range.start,
+        periodEnd = activeCalendar.addDays(range.endExclusive, -1),
+        previousPeriodStart = previousRange.start,
+        nextPeriodStart = periodRange(periodMode, shiftPeriod(anchorDate, 1)).start,
+        selectedYear = range.start.year,
+        selectedMonth = range.start.month,
+        canNavigateNext = canNavigateNext(),
+        monthlyOutflow = periodOutflow,
+        previousMonthOutflow = previousPeriodOutflow,
         categorySpending = categorySpending,
         dateGroups = dateGroups,
         isLoading = false,
@@ -215,12 +286,12 @@ class DefaultAnalyticsComponent(
   }
 
   private fun buildCategorySpending(
-      monthExpenses: List<ExpenseEntity>,
+      periodExpenses: List<ExpenseEntity>,
       categoriesMap: Map<Long, CategoryEntity>,
       monthlyOutflow: Long,
   ): List<AnalyticsCategorySpendingUiModel> {
-    if (monthExpenses.isEmpty() || monthlyOutflow <= 0L) return emptyList()
-    return monthExpenses
+    if (periodExpenses.isEmpty() || monthlyOutflow <= 0L) return emptyList()
+    return periodExpenses
         .groupBy { it.categoryId }
         .map { (categoryId, expenses) ->
           val category = categoryId?.let { categoriesMap[it] }
@@ -238,12 +309,12 @@ class DefaultAnalyticsComponent(
   }
 
   private fun buildDateGroups(
-      monthExpenses: List<ExpenseEntity>,
+      periodExpenses: List<ExpenseEntity>,
       categoriesMap: Map<Long, CategoryEntity>,
       timeZone: TimeZone,
       today: CalendarDate,
   ): List<AnalyticsDateGroupUiModel> =
-      monthExpenses
+      periodExpenses
           .groupBy { activeCalendar.toCalendarDate(it.createdAt.toEpochMilliseconds(), timeZone) }
           .entries
           .sortedByDescending { it.key }
@@ -297,6 +368,12 @@ class DefaultAnalyticsComponent(
     )
   }
 }
+
+/** A half-open calendar range: [start] inclusive, [endExclusive) exclusive. */
+private data class PeriodRange(
+    val start: CalendarDate,
+    val endExclusive: CalendarDate,
+)
 
 class DefaultAnalyticsComponentFactory(
     private val expenseRepository: ExpenseRepository,
@@ -370,9 +447,14 @@ object FakeAnalyticsCategorySpendingUiModelFactory {
 }
 
 object FakeAnalyticsStateFactory {
-  @Suppress("LongParameterList")
+  @Suppress("LongParameterList", "MagicNumber")
   fun create(
       calendarType: CalendarType = CalendarType.GREGORIAN,
+      periodMode: AnalyticsPeriodMode = AnalyticsPeriodMode.MONTHLY,
+      periodStart: CalendarDate = CalendarDate(2026, 10, 1, CalendarType.GREGORIAN),
+      periodEnd: CalendarDate = CalendarDate(2026, 10, 31, CalendarType.GREGORIAN),
+      previousPeriodStart: CalendarDate = CalendarDate(2026, 9, 1, CalendarType.GREGORIAN),
+      nextPeriodStart: CalendarDate = CalendarDate(2026, 11, 1, CalendarType.GREGORIAN),
       selectedMonth: Int = 10,
       canNavigateNext: Boolean = false,
       monthlyOutflow: Long = 50_000,
@@ -384,6 +466,11 @@ object FakeAnalyticsStateFactory {
   ): AnalyticsState {
     return AnalyticsState(
         calendarType = calendarType,
+        periodMode = periodMode,
+        periodStart = periodStart,
+        periodEnd = periodEnd,
+        previousPeriodStart = previousPeriodStart,
+        nextPeriodStart = nextPeriodStart,
         selectedMonth = selectedMonth,
         canNavigateNext = canNavigateNext,
         monthlyOutflow = monthlyOutflow,
@@ -403,9 +490,11 @@ class FakeAnalyticsComponent(
   private val _state = MutableValue(initialState)
   override val state: Value<AnalyticsState> = _state
 
-  override fun onPreviousMonthClicked() {}
+  override fun onPreviousPeriodClicked() {}
 
-  override fun onNextMonthClicked() {}
+  override fun onNextPeriodClicked() {}
+
+  override fun onPeriodModeSelected(mode: AnalyticsPeriodMode) {}
 
   override fun onExpenseClicked(id: Long) {
     onExpenseClick(id)

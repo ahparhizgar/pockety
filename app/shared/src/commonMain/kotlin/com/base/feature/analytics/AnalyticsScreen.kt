@@ -22,8 +22,11 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +35,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -50,6 +56,7 @@ import com.base.LocalAppLanguage
 import com.base.calendar.CalendarDate
 import com.base.calendar.CalendarType
 import com.base.feature.category.add.resolveCategoryIcon
+import com.base.feature.settings.AnalyticsPeriodMode
 import com.base.feature.settings.AppLanguage
 import com.base.ui.ComponentPreviews
 import com.base.ui.ScreenPreviews
@@ -77,6 +84,8 @@ import pockety.app.shared.generated.resources.analytics_cash_flow_subtitle
 import pockety.app.shared.generated.resources.analytics_cash_flow_subtitle_fa
 import pockety.app.shared.generated.resources.analytics_category_spending_title
 import pockety.app.shared.generated.resources.analytics_category_spending_title_fa
+import pockety.app.shared.generated.resources.analytics_day_month
+import pockety.app.shared.generated.resources.analytics_day_month_fa
 import pockety.app.shared.generated.resources.analytics_december
 import pockety.app.shared.generated.resources.analytics_december_fa
 import pockety.app.shared.generated.resources.analytics_dey
@@ -109,8 +118,12 @@ import pockety.app.shared.generated.resources.analytics_month_year
 import pockety.app.shared.generated.resources.analytics_month_year_fa
 import pockety.app.shared.generated.resources.analytics_mordad
 import pockety.app.shared.generated.resources.analytics_mordad_fa
+import pockety.app.shared.generated.resources.analytics_last_days_subtitle
+import pockety.app.shared.generated.resources.analytics_last_days_subtitle_fa
 import pockety.app.shared.generated.resources.analytics_next_month_action_fa
 import pockety.app.shared.generated.resources.analytics_no_expenses_month_fa
+import pockety.app.shared.generated.resources.analytics_no_expenses_period
+import pockety.app.shared.generated.resources.analytics_no_expenses_period_fa
 import pockety.app.shared.generated.resources.analytics_november
 import pockety.app.shared.generated.resources.analytics_november_fa
 import pockety.app.shared.generated.resources.analytics_october
@@ -119,7 +132,19 @@ import pockety.app.shared.generated.resources.analytics_ordibehesht
 import pockety.app.shared.generated.resources.analytics_ordibehesht_fa
 import pockety.app.shared.generated.resources.analytics_other_date
 import pockety.app.shared.generated.resources.analytics_other_date_fa
+import pockety.app.shared.generated.resources.analytics_period_last_days
+import pockety.app.shared.generated.resources.analytics_period_last_days_fa
+import pockety.app.shared.generated.resources.analytics_period_monthly
+import pockety.app.shared.generated.resources.analytics_period_monthly_fa
+import pockety.app.shared.generated.resources.analytics_period_weekly
+import pockety.app.shared.generated.resources.analytics_period_weekly_fa
+import pockety.app.shared.generated.resources.analytics_period_yearly
+import pockety.app.shared.generated.resources.analytics_period_yearly_fa
+import pockety.app.shared.generated.resources.analytics_previous_last_days
+import pockety.app.shared.generated.resources.analytics_previous_last_days_fa
 import pockety.app.shared.generated.resources.analytics_previous_month_action_fa
+import pockety.app.shared.generated.resources.analytics_previous_week
+import pockety.app.shared.generated.resources.analytics_previous_week_fa
 import pockety.app.shared.generated.resources.analytics_september
 import pockety.app.shared.generated.resources.analytics_september_fa
 import pockety.app.shared.generated.resources.analytics_shahrivar
@@ -133,6 +158,10 @@ import pockety.app.shared.generated.resources.analytics_top_spent
 import pockety.app.shared.generated.resources.analytics_top_spent_fa
 import pockety.app.shared.generated.resources.analytics_trend_vs
 import pockety.app.shared.generated.resources.analytics_trend_vs_fa
+import pockety.app.shared.generated.resources.analytics_weekly_subtitle
+import pockety.app.shared.generated.resources.analytics_weekly_subtitle_fa
+import pockety.app.shared.generated.resources.analytics_yearly_subtitle
+import pockety.app.shared.generated.resources.analytics_yearly_subtitle_fa
 import pockety.app.shared.generated.resources.analytics_yesterday
 import pockety.app.shared.generated.resources.analytics_yesterday_fa
 import pockety.app.shared.generated.resources.next_month_action
@@ -145,7 +174,6 @@ private const val PERCENT_WHOLE = 100.0
 private const val DONUT_FULL_CIRCLE = 360f
 private const val DONUT_START_ANGLE = -90f
 private const val DONUT_GAP_ANGLE = 4f
-private const val MONTHS_IN_YEAR = 12
 
 @Composable
 fun AnalyticsScreen(
@@ -197,7 +225,7 @@ private fun AnalyticsContent(
       verticalArrangement = Arrangement.spacedBy(20.dp),
   ) {
     item(key = "month-switcher") {
-      MonthSwitcherCard(
+      PeriodSwitcherCard(
           component = component,
           state = state,
       )
@@ -211,10 +239,17 @@ private fun AnalyticsContent(
         ) {
           Text(
               text =
-                  analyticsStaticText(
-                      Res.string.no_expenses_month,
-                      Res.string.analytics_no_expenses_month_fa,
-                  ),
+                  if (state.periodMode == AnalyticsPeriodMode.MONTHLY) {
+                    analyticsStaticText(
+                        Res.string.no_expenses_month,
+                        Res.string.analytics_no_expenses_month_fa,
+                    )
+                  } else {
+                    analyticsStaticText(
+                        Res.string.analytics_no_expenses_period,
+                        Res.string.analytics_no_expenses_period_fa,
+                    )
+                  },
               style = MaterialTheme.typography.bodyLarge,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.testTag("empty-expenses-message"),
@@ -265,7 +300,7 @@ private fun DateGroupSection(
 }
 
 @Composable
-private fun MonthSwitcherCard(
+private fun PeriodSwitcherCard(
     component: AnalyticsComponent,
     state: AnalyticsState,
     modifier: Modifier = Modifier,
@@ -280,14 +315,14 @@ private fun MonthSwitcherCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-      MonthNavigationRow(component = component, state = state)
+      PeriodNavigationRow(component = component, state = state)
       MonthlyOutflowSummary(state = state)
     }
   }
 }
 
 @Composable
-private fun MonthNavigationRow(
+private fun PeriodNavigationRow(
     component: AnalyticsComponent,
     state: AnalyticsState,
 ) {
@@ -297,57 +332,182 @@ private fun MonthNavigationRow(
       verticalAlignment = Alignment.CenterVertically,
   ) {
     MonthNavPill(
-        label = analyticsMonthName(adjacentMonth(state.selectedMonth, -1), state.calendarType),
+        label = periodNavLabel(state, state.previousPeriodStart),
         isPrevious = true,
         enabled = true,
-        onClick = component::onPreviousMonthClicked,
+        onClick = component::onPreviousPeriodClicked,
         modifier = Modifier.testTag("prev-month-button"),
     )
 
-    MonthTitleBlock(state = state)
+    PeriodTitleBlock(component = component, state = state)
 
     MonthNavPill(
-        label = analyticsMonthName(adjacentMonth(state.selectedMonth, 1), state.calendarType),
+        label = periodNavLabel(state, state.nextPeriodStart),
         isPrevious = false,
         enabled = state.canNavigateNext,
-        onClick = component::onNextMonthClicked,
+        onClick = component::onNextPeriodClicked,
         modifier = Modifier.testTag("next-month-button"),
     )
   }
 }
 
 @Composable
-private fun MonthTitleBlock(state: AnalyticsState) {
-  Column(horizontalAlignment = Alignment.CenterHorizontally) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+private fun PeriodTitleBlock(
+    component: AnalyticsComponent,
+    state: AnalyticsState,
+) {
+  var menuExpanded by remember { mutableStateOf(false) }
+  Box {
+    Surface(
+        onClick = { menuExpanded = true },
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.testTag("period-selector"),
     ) {
-      Text(
-          text = analyticsMonthLabel(state),
-          style = MaterialTheme.typography.titleLarge,
-          fontWeight = FontWeight.SemiBold,
-          color = MaterialTheme.colorScheme.onSurface,
-          modifier = Modifier.testTag("month-label"),
-      )
-      Icon(
-          imageVector = Icons.Default.ExpandMore,
-          contentDescription = null,
-          modifier = Modifier.size(18.dp),
-          tint = MaterialTheme.colorScheme.secondary,
-      )
+      Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+      ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          Text(
+              text = periodTitleLabel(state),
+              style = MaterialTheme.typography.titleLarge,
+              fontWeight = FontWeight.SemiBold,
+              color = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.testTag("month-label"),
+          )
+          Icon(
+              imageVector = Icons.Default.ExpandMore,
+              contentDescription = null,
+              modifier = Modifier.size(18.dp),
+              tint = MaterialTheme.colorScheme.secondary,
+          )
+        }
+        Text(
+            text = periodSubtitle(state),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+      }
     }
-    Text(
-        text =
-            analyticsStaticText(
-                Res.string.analytics_cash_flow_subtitle,
-                Res.string.analytics_cash_flow_subtitle_fa,
-            ),
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Medium,
-        color = MaterialTheme.colorScheme.secondary,
-    )
+    DropdownMenu(
+        expanded = menuExpanded,
+        onDismissRequest = { menuExpanded = false },
+    ) {
+      AnalyticsPeriodMode.entries.forEach { mode ->
+        DropdownMenuItem(
+            text = { Text(text = periodModeLabel(mode)) },
+            trailingIcon =
+                if (mode == state.periodMode) {
+                  {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                  }
+                } else {
+                  null
+                },
+            onClick = {
+              menuExpanded = false
+              component.onPeriodModeSelected(mode)
+            },
+            modifier = Modifier.testTag("period-option-${mode.name}"),
+        )
+      }
+    }
   }
+}
+
+@Composable
+private fun periodTitleLabel(state: AnalyticsState): String =
+    when (state.periodMode) {
+      AnalyticsPeriodMode.MONTHLY -> analyticsMonthLabel(state)
+      AnalyticsPeriodMode.YEARLY ->
+          localizeDigits(state.periodStart.year.toString(), LocalAppLanguage.current)
+      AnalyticsPeriodMode.WEEKLY ->
+          "${analyticsDayMonthLabel(state.periodStart, state.calendarType)} – " +
+              analyticsDayMonthLabel(state.periodEnd, state.calendarType)
+      AnalyticsPeriodMode.LAST_DAYS ->
+          analyticsStaticText(
+              Res.string.analytics_period_last_days,
+              Res.string.analytics_period_last_days_fa,
+          )
+    }
+
+@Composable
+private fun periodSubtitle(state: AnalyticsState): String =
+    when (state.periodMode) {
+      AnalyticsPeriodMode.MONTHLY ->
+          analyticsStaticText(
+              Res.string.analytics_cash_flow_subtitle,
+              Res.string.analytics_cash_flow_subtitle_fa,
+          )
+      AnalyticsPeriodMode.WEEKLY ->
+          analyticsStaticText(
+              Res.string.analytics_weekly_subtitle,
+              Res.string.analytics_weekly_subtitle_fa,
+          )
+      AnalyticsPeriodMode.YEARLY ->
+          analyticsStaticText(
+              Res.string.analytics_yearly_subtitle,
+              Res.string.analytics_yearly_subtitle_fa,
+          )
+      AnalyticsPeriodMode.LAST_DAYS ->
+          analyticsStaticText(
+              Res.string.analytics_last_days_subtitle,
+              Res.string.analytics_last_days_subtitle_fa,
+          )
+    }
+
+@Composable
+private fun periodModeLabel(mode: AnalyticsPeriodMode): String =
+    when (mode) {
+      AnalyticsPeriodMode.MONTHLY ->
+          analyticsStaticText(
+              Res.string.analytics_period_monthly,
+              Res.string.analytics_period_monthly_fa,
+          )
+      AnalyticsPeriodMode.WEEKLY ->
+          analyticsStaticText(
+              Res.string.analytics_period_weekly,
+              Res.string.analytics_period_weekly_fa,
+          )
+      AnalyticsPeriodMode.YEARLY ->
+          analyticsStaticText(
+              Res.string.analytics_period_yearly,
+              Res.string.analytics_period_yearly_fa,
+          )
+      AnalyticsPeriodMode.LAST_DAYS ->
+          analyticsStaticText(
+              Res.string.analytics_period_last_days,
+              Res.string.analytics_period_last_days_fa,
+          )
+    }
+
+@Composable
+private fun periodNavLabel(state: AnalyticsState, periodStart: CalendarDate): String =
+    when (state.periodMode) {
+      AnalyticsPeriodMode.MONTHLY -> analyticsMonthName(periodStart.month, state.calendarType)
+      AnalyticsPeriodMode.YEARLY ->
+          localizeDigits(periodStart.year.toString(), LocalAppLanguage.current)
+      AnalyticsPeriodMode.WEEKLY,
+      AnalyticsPeriodMode.LAST_DAYS -> analyticsDayMonthLabel(periodStart, state.calendarType)
+    }
+
+@Composable
+private fun analyticsDayMonthLabel(date: CalendarDate, calendarType: CalendarType): String {
+  val isPersian = LocalAppLanguage.current == AppLanguage.PERSIAN
+  return stringResource(
+      if (isPersian) Res.string.analytics_day_month_fa else Res.string.analytics_day_month,
+      localizeDigits(date.day.toString(), LocalAppLanguage.current),
+      analyticsMonthName(date.month, calendarType),
+  )
 }
 
 @Composable
@@ -412,9 +572,6 @@ private fun MonthNavPill(
   }
 }
 
-private fun adjacentMonth(month: Int, delta: Int): Int =
-    ((month - 1 + delta + MONTHS_IN_YEAR) % MONTHS_IN_YEAR) + 1
-
 @Composable
 private fun MonthlyOutflowSummary(
     state: AnalyticsState,
@@ -468,10 +625,7 @@ private fun TrendPill(state: AnalyticsState) {
                       Res.string.analytics_trend_vs_fa
                   else Res.string.analytics_trend_vs,
                   localizedNumber(percent),
-                  analyticsMonthName(
-                      adjacentMonth(state.selectedMonth, -1),
-                      state.calendarType,
-                  ),
+                  trendPreviousLabel(state),
                   moneyLabel(previous),
               ),
           style = MaterialTheme.typography.labelMedium,
@@ -480,6 +634,25 @@ private fun TrendPill(state: AnalyticsState) {
     }
   }
 }
+
+@Composable
+private fun trendPreviousLabel(state: AnalyticsState): String =
+    when (state.periodMode) {
+      AnalyticsPeriodMode.MONTHLY ->
+          analyticsMonthName(state.previousPeriodStart.month, state.calendarType)
+      AnalyticsPeriodMode.YEARLY ->
+          localizeDigits(state.previousPeriodStart.year.toString(), LocalAppLanguage.current)
+      AnalyticsPeriodMode.WEEKLY ->
+          analyticsStaticText(
+              Res.string.analytics_previous_week,
+              Res.string.analytics_previous_week_fa,
+          )
+      AnalyticsPeriodMode.LAST_DAYS ->
+          analyticsStaticText(
+              Res.string.analytics_previous_last_days,
+              Res.string.analytics_previous_last_days_fa,
+          )
+    }
 
 @Composable
 private fun analyticsStaticText(
@@ -965,10 +1138,44 @@ private fun ExpenseCategoryTile(
 
 @ComponentPreviews
 @Composable
-private fun MonthSwitcherCardPreview() {
-  MonthSwitcherCard(
+private fun PeriodSwitcherCardPreview() {
+  PeriodSwitcherCard(
       component = FakeAnalyticsComponent(),
       state = FakeAnalyticsStateFactory.create(),
+  )
+}
+
+@ComponentPreviews
+@Composable
+private fun PeriodSwitcherCardWeeklyPreview() {
+  PeriodSwitcherCard(
+      component = FakeAnalyticsComponent(),
+      state =
+          FakeAnalyticsStateFactory.create(
+              periodMode = AnalyticsPeriodMode.WEEKLY,
+              periodStart = CalendarDate(2026, 10, 19, CalendarType.GREGORIAN),
+              periodEnd = CalendarDate(2026, 10, 25, CalendarType.GREGORIAN),
+              previousPeriodStart = CalendarDate(2026, 10, 12, CalendarType.GREGORIAN),
+              nextPeriodStart = CalendarDate(2026, 10, 26, CalendarType.GREGORIAN),
+          ),
+  )
+}
+
+@ScreenPreviews
+@Composable
+private fun AnalyticsScreenLastDaysPreview() {
+  AnalyticsScreen(
+      component =
+          FakeAnalyticsComponent(
+              initialState =
+                  FakeAnalyticsStateFactory.create(
+                      periodMode = AnalyticsPeriodMode.LAST_DAYS,
+                      periodStart = CalendarDate(2026, 9, 25, CalendarType.GREGORIAN),
+                      periodEnd = CalendarDate(2026, 10, 24, CalendarType.GREGORIAN),
+                      previousPeriodStart = CalendarDate(2026, 8, 26, CalendarType.GREGORIAN),
+                      nextPeriodStart = CalendarDate(2026, 10, 25, CalendarType.GREGORIAN),
+                  ),
+          ),
   )
 }
 

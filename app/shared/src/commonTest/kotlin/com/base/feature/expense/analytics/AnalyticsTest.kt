@@ -112,7 +112,7 @@ class AnalyticsTest : BehaviorSpec() {
 
       When("user triggers previous month navigation") {
         beforeEach {
-          component.onPreviousMonthClicked()
+          component.onPreviousPeriodClicked()
           testCoroutineScheduler.advanceUntilIdle()
         }
 

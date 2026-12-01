@@ -47,6 +47,32 @@ class UserSettingsRepositoryTest {
   }
 
   @Test
+  fun `analytics period mode defaults to monthly`() = runTest {
+    val repository = FakeUserSettingsRepository()
+    repository.analyticsPeriodMode.first() shouldBe AnalyticsPeriodMode.MONTHLY
+  }
+
+  @Test
+  fun `setting analytics period mode updates flow`() = runTest {
+    val repository = FakeUserSettingsRepository()
+    repository.setAnalyticsPeriodMode(AnalyticsPeriodMode.LAST_DAYS)
+    repository.analyticsPeriodMode.first() shouldBe AnalyticsPeriodMode.LAST_DAYS
+  }
+
+  @Test
+  fun `datastore repository defaults analytics period mode to monthly`() = runTest {
+    val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
+    repository.analyticsPeriodMode.first() shouldBe AnalyticsPeriodMode.MONTHLY
+  }
+
+  @Test
+  fun `datastore repository keeps the analytics period mode the user picked`() = runTest {
+    val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
+    repository.setAnalyticsPeriodMode(AnalyticsPeriodMode.WEEKLY)
+    repository.analyticsPeriodMode.first() shouldBe AnalyticsPeriodMode.WEEKLY
+  }
+
+  @Test
   fun `datastore repository defaults to persian language`() = runTest {
     val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
     repository.appLanguage.first() shouldBe AppLanguage.PERSIAN

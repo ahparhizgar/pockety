@@ -16,12 +16,21 @@ enum class CurrencyType {
   RIALS,
 }
 
+/** The time window the analytics page aggregates over. LAST_DAYS is a rolling window of the most recent days. */
+enum class AnalyticsPeriodMode {
+  MONTHLY,
+  WEEKLY,
+  YEARLY,
+  LAST_DAYS,
+}
+
 interface UserSettingsRepository {
   val calendarType: Flow<CalendarType>
   val currencyType: Flow<CurrencyType>
   val endOfDayReminderEnabled: Flow<Boolean>
   val appLanguage: Flow<AppLanguage>
   val defaultCategoriesSeeded: Flow<Boolean>
+  val analyticsPeriodMode: Flow<AnalyticsPeriodMode>
 
   suspend fun setCalendarType(type: CalendarType)
 
@@ -32,6 +41,8 @@ interface UserSettingsRepository {
   suspend fun setAppLanguage(language: AppLanguage)
 
   suspend fun setDefaultCategoriesSeeded()
+
+  suspend fun setAnalyticsPeriodMode(mode: AnalyticsPeriodMode)
 }
 
 class DataStoreUserSettingsRepository(
@@ -42,6 +53,7 @@ class DataStoreUserSettingsRepository(
   private val endOfDayReminderKey = booleanPreferencesKey("end_of_day_reminder")
   private val appLanguageKey = stringPreferencesKey("app_language")
   private val defaultCategoriesSeededKey = booleanPreferencesKey("default_categories_seeded")
+  private val analyticsPeriodModeKey = stringPreferencesKey("analytics_period_mode")
 
   override val calendarType: Flow<CalendarType> =
       dataStore.data.map { preferences ->
@@ -86,6 +98,17 @@ class DataStoreUserSettingsRepository(
   override suspend fun setDefaultCategoriesSeeded() {
     dataStore.edit { preferences -> preferences[defaultCategoriesSeededKey] = true }
   }
+
+  override val analyticsPeriodMode: Flow<AnalyticsPeriodMode> =
+      dataStore.data.map { preferences ->
+        val saved = preferences[analyticsPeriodModeKey]
+        saved?.let { runCatching { AnalyticsPeriodMode.valueOf(it) }.getOrNull() }
+            ?: AnalyticsPeriodMode.MONTHLY
+      }
+
+  override suspend fun setAnalyticsPeriodMode(mode: AnalyticsPeriodMode) {
+    dataStore.edit { preferences -> preferences[analyticsPeriodModeKey] = mode.name }
+  }
 }
 
 class FakeUserSettingsRepository(
@@ -94,6 +117,7 @@ class FakeUserSettingsRepository(
     initialEndOfDayReminderEnabled: Boolean = true,
     initialAppLanguage: AppLanguage = AppLanguage.ENGLISH,
     initialDefaultCategoriesSeeded: Boolean = false,
+    initialAnalyticsPeriodMode: AnalyticsPeriodMode = AnalyticsPeriodMode.MONTHLY,
 ) : UserSettingsRepository {
   private val _calendarType = MutableStateFlow(initialCalendarType)
   override val calendarType: Flow<CalendarType> = _calendarType
@@ -109,6 +133,9 @@ class FakeUserSettingsRepository(
 
   private val _defaultCategoriesSeeded = MutableStateFlow(initialDefaultCategoriesSeeded)
   override val defaultCategoriesSeeded: Flow<Boolean> = _defaultCategoriesSeeded
+
+  private val _analyticsPeriodMode = MutableStateFlow(initialAnalyticsPeriodMode)
+  override val analyticsPeriodMode: Flow<AnalyticsPeriodMode> = _analyticsPeriodMode
 
   override suspend fun setCalendarType(type: CalendarType) {
     _calendarType.value = type
@@ -128,5 +155,9 @@ class FakeUserSettingsRepository(
 
   override suspend fun setDefaultCategoriesSeeded() {
     _defaultCategoriesSeeded.value = true
+  }
+
+  override suspend fun setAnalyticsPeriodMode(mode: AnalyticsPeriodMode) {
+    _analyticsPeriodMode.value = mode
   }
 }

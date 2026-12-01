@@ -64,7 +64,7 @@ class AnalyticsCalendarTest : BehaviorSpec() {
         beforeEach {
           initialMonth = component.state.value.selectedMonth
           initialYear = component.state.value.selectedYear
-          component.onPreviousMonthClicked()
+          component.onPreviousPeriodClicked()
           testCoroutineScheduler.advanceUntilIdle()
         }
 
