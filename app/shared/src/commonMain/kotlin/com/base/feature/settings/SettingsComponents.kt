@@ -520,17 +520,6 @@ fun DisplayCalendarSystemCard(
         OptionSelectionCard(
             data =
                 OptionCardData(
-                    title = stringResource(Res.string.calendar_gregorian),
-                    subtitle = stringResource(Res.string.calendar_gregorian_subtitle),
-                    symbolText = stringResource(Res.string.calendar_gregorian_symbol),
-                    isSelected = selectedCalendarType == CalendarType.GREGORIAN,
-                ),
-            onClick = { onCalendarTypeSelect(CalendarType.GREGORIAN) },
-            modifier = Modifier.weight(1f).testTag("calendar-option-gregorian"),
-        )
-        OptionSelectionCard(
-            data =
-                OptionCardData(
                     title = stringResource(Res.string.calendar_persian),
                     subtitle = stringResource(Res.string.calendar_persian_subtitle),
                     symbolText = stringResource(Res.string.calendar_persian_symbol),
@@ -538,6 +527,17 @@ fun DisplayCalendarSystemCard(
                 ),
             onClick = { onCalendarTypeSelect(CalendarType.PERSIAN) },
             modifier = Modifier.weight(1f).testTag("calendar-option-persian"),
+        )
+        OptionSelectionCard(
+            data =
+                OptionCardData(
+                    title = stringResource(Res.string.calendar_gregorian),
+                    subtitle = stringResource(Res.string.calendar_gregorian_subtitle),
+                    symbolText = stringResource(Res.string.calendar_gregorian_symbol),
+                    isSelected = selectedCalendarType == CalendarType.GREGORIAN,
+                ),
+            onClick = { onCalendarTypeSelect(CalendarType.GREGORIAN) },
+            modifier = Modifier.weight(1f).testTag("calendar-option-gregorian"),
         )
       }
     }
