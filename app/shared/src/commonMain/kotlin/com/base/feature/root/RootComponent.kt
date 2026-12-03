@@ -113,8 +113,7 @@ class DefaultRootComponent(
     }
 
     scope.launch {
-      val versionCode =
-          componentProvider.provide(AppVersionProvider::class).currentVersionCode()
+      val versionCode = componentProvider.provide(AppVersionProvider::class).currentVersionCode()
       componentProvider.provide(UserSettingsRepository::class).setStoredVersionCode(versionCode)
     }
 
