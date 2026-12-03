@@ -188,7 +188,9 @@ fun OnboardingOverlay(
         onConfirm = { manager.onCoachMarkAction(CoachMarkAction.CONFIRM) },
         caret = placement.caret,
         modifier =
-            Modifier.offset { IntOffset(placement.cardX.roundToInt(), placement.cardY.roundToInt()) }
+            Modifier.offset {
+                  IntOffset(placement.cardX.roundToInt(), placement.cardY.roundToInt())
+                }
                 .onSizeChanged { cardSize = it },
     )
   }
