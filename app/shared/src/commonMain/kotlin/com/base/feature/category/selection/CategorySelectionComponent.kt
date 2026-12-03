@@ -48,6 +48,7 @@ interface CategorySelectionComponentFactory {
   ): CategorySelectionComponent
 }
 
+@Suppress("LongParameterList")
 class DefaultCategorySelectionComponent(
     cContext: CContext,
     private val categoryRepository: CategoryRepository,

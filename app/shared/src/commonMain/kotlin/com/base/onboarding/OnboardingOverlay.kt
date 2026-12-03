@@ -22,7 +22,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -43,9 +41,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.node.LayoutAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -90,10 +91,43 @@ val LocalOnboardingManager = staticCompositionLocalOf<OnboardingManager> { FakeO
  * registered with the onboarding manager; the overlay only shows a coach mark whose target is
  * currently registered (visible and ready).
  */
-fun Modifier.onboardingTarget(id: OnboardingTargetId): Modifier = composed {
-  val manager = LocalOnboardingManager.current
-  DisposableEffect(manager, id) { onDispose { manager.unregisterTarget(id) } }
-  onGloballyPositioned { coordinates -> manager.registerTarget(id, coordinates.boundsInRoot()) }
+@Composable
+fun Modifier.onboardingTarget(id: OnboardingTargetId): Modifier =
+    this then OnboardingTargetElement(manager = LocalOnboardingManager.current, id = id)
+
+private class OnboardingTargetElement(
+    private val manager: OnboardingManager,
+    private val id: OnboardingTargetId,
+) : ModifierNodeElement<OnboardingTargetNode>() {
+  override fun create(): OnboardingTargetNode = OnboardingTargetNode(manager, id)
+
+  override fun update(node: OnboardingTargetNode) {
+    node.manager = manager
+    node.id = id
+  }
+
+  override fun InspectorInfo.inspectableProperties() {
+    name = "onboardingTarget"
+    properties["id"] = id
+  }
+
+  override fun equals(other: Any?): Boolean =
+      other is OnboardingTargetElement && other.manager == manager && other.id == id
+
+  override fun hashCode(): Int = 31 * manager.hashCode() + id.hashCode()
+}
+
+private class OnboardingTargetNode(
+    var manager: OnboardingManager,
+    var id: OnboardingTargetId,
+) : Modifier.Node(), LayoutAwareModifierNode {
+  override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+    manager.setTargetBounds(id, coordinates.boundsInRoot())
+  }
+
+  override fun onDetach() {
+    manager.setTargetBounds(id, null)
+  }
 }
 
 private const val SCRIM_ALPHA = 0.6f
@@ -145,9 +179,9 @@ fun OnboardingOverlay(
         }
     CoachMarkCard(
         coachMark = current,
-        onSkip = manager::skipCurrentStep,
-        onDismiss = manager::dismissCurrent,
-        onConfirm = manager::confirmCurrent,
+        onSkip = { manager.onCoachMarkAction(CoachMarkAction.SKIP) },
+        onDismiss = { manager.onCoachMarkAction(CoachMarkAction.DISMISS) },
+        onConfirm = { manager.onCoachMarkAction(CoachMarkAction.CONFIRM) },
         modifier =
             Modifier.offset { IntOffset(cardX.roundToInt(), cardY.roundToInt()) }
                 .onSizeChanged { cardSize = it },

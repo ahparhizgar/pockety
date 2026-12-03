@@ -9,6 +9,8 @@ import com.base.feature.settings.UserSettingsRepository
 import com.base.permission.PermissionController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -138,6 +140,23 @@ class NoOpOnboardingAnalytics : OnboardingAnalytics {
   override fun onboardingDismissed() = Unit
 }
 
+/** The actions a coach mark offers: skip an optional step, dismiss, or confirm a final step. */
+enum class CoachMarkAction {
+  SKIP,
+  DISMISS,
+  CONFIRM,
+}
+
+/** Everything about onboarding that survives an app restart, persisted as one snapshot. */
+data class PersistedOnboardingState(
+    val status: OnboardingStatus = OnboardingStatus.NOT_STARTED,
+    val branch: OnboardingBranch = OnboardingBranch.NONE,
+    val valuePending: Boolean = false,
+    val pocketsTutorialState: TutorialState = TutorialState.NOT_SHOWN,
+    val analyticsTutorialState: TutorialState = TutorialState.NOT_SHOWN,
+    val categoriesTutorialState: TutorialState = TutorialState.NOT_SHOWN,
+)
+
 /**
  * Coordinates every onboarding tutorial: derives the current coach mark from persisted tutorial
  * states and live application state (permission, pending SMS candidates, expense count, current
@@ -150,9 +169,8 @@ interface OnboardingManager {
   /** Live bounds (in root coordinates) of every registered target; absent when not on screen. */
   val targetBounds: Map<OnboardingTargetId, Rect>
 
-  fun registerTarget(id: OnboardingTargetId, bounds: Rect)
-
-  fun unregisterTarget(id: OnboardingTargetId)
+  /** Registers a target's bounds while it is on screen; pass null when it leaves the screen. */
+  fun setTargetBounds(id: OnboardingTargetId, bounds: Rect?)
 
   /** Starts state collection and evaluates eligibility. Called once by the root component. */
   fun start()
@@ -172,18 +190,11 @@ interface OnboardingManager {
 
   fun onCategorySelectorOpened()
 
-  fun onAddExpenseFlowCompleted()
+  /** The add-expense flow closed; completed is true only when an expense was actually saved. */
+  fun onAddExpenseFlowFinished(completed: Boolean)
 
-  fun onAddExpenseFlowCancelled()
-
-  /** Skips the current optional step (the SMS steps) without dismissing the whole onboarding. */
-  fun skipCurrentStep()
-
-  /** Dismisses the current tutorial so it never appears again. */
-  fun dismissCurrent()
-
-  /** Confirms the current final/got-it coach mark, marking its tutorial completed. */
-  fun confirmCurrent()
+  /** Applies a coach mark action (skip an optional step, dismiss, or confirm a final step). */
+  fun onCoachMarkAction(action: CoachMarkAction)
 }
 
 private enum class AddExpenseStep {
@@ -233,14 +244,14 @@ class DefaultOnboardingManager(
 
   private var eligibilityHandled = false
 
-  override fun registerTarget(id: OnboardingTargetId, bounds: Rect) {
-    if (bounds.width > 0f && bounds.height > 0f) {
+  private val persistMutex = Mutex()
+
+  override fun setTargetBounds(id: OnboardingTargetId, bounds: Rect?) {
+    if (bounds == null || bounds.width <= 0f || bounds.height <= 0f) {
+      targetBounds.remove(id)
+    } else {
       targetBounds[id] = bounds
     }
-  }
-
-  override fun unregisterTarget(id: OnboardingTargetId) {
-    targetBounds.remove(id)
   }
 
   override fun start() {
@@ -249,33 +260,18 @@ class DefaultOnboardingManager(
     }
     inputs.update { it.copy(started = true) }
     scope.launch {
-      userSettingsRepository.initialOnboardingStatus.collect { value ->
-        update { copy(status = value, statusLoaded = true) }
-      }
-    }
-    scope.launch {
-      userSettingsRepository.initialOnboardingBranch.collect { value ->
-        update { copy(branch = value) }
-      }
-    }
-    scope.launch {
-      userSettingsRepository.onboardingValuePending.collect { value ->
-        update { copy(valuePending = value) }
-      }
-    }
-    scope.launch {
-      userSettingsRepository.pocketsTutorialState.collect { value ->
-        update { copy(pocketsState = value) }
-      }
-    }
-    scope.launch {
-      userSettingsRepository.analyticsTutorialState.collect { value ->
-        update { copy(analyticsState = value) }
-      }
-    }
-    scope.launch {
-      userSettingsRepository.categoriesTutorialState.collect { value ->
-        update { copy(categoriesState = value) }
+      userSettingsRepository.onboardingState.collect { state ->
+        update {
+          copy(
+              status = state.status,
+              branch = state.branch,
+              valuePending = state.valuePending,
+              pocketsState = state.pocketsTutorialState,
+              analyticsState = state.analyticsTutorialState,
+              categoriesState = state.categoriesTutorialState,
+              statusLoaded = true,
+          )
+        }
       }
     }
     scope.launch {
@@ -296,6 +292,25 @@ class DefaultOnboardingManager(
     scope.launch { inputs.collect { current -> onInputsChanged(current) } }
   }
 
+  /** Writes the persisted snapshot with one field changed, serialized against other writes. */
+  private fun persist(transform: (PersistedOnboardingState) -> PersistedOnboardingState) {
+    scope.launch {
+      persistMutex.withLock {
+        userSettingsRepository.setOnboardingState(transform(inputs.value.toPersistedState()))
+      }
+    }
+  }
+
+  private fun OnboardingInputs.toPersistedState(): PersistedOnboardingState =
+      PersistedOnboardingState(
+          status = status,
+          branch = branch,
+          valuePending = valuePending,
+          pocketsTutorialState = pocketsState,
+          analyticsTutorialState = analyticsState,
+          categoriesTutorialState = categoriesState,
+      )
+
   private fun update(transform: OnboardingInputs.() -> OnboardingInputs) {
     inputs.update(transform)
   }
@@ -314,22 +329,18 @@ class DefaultOnboardingManager(
    * is an existing user and is never forced through it.
    */
   private fun handleEligibility(current: OnboardingInputs) {
-    if (
-        eligibilityHandled ||
-            !current.statusLoaded ||
-            !current.expensesLoaded ||
-            current.status != OnboardingStatus.NOT_STARTED
-    ) {
+    if (eligibilityHandled || !current.statusLoaded || !current.expensesLoaded) {
+      return
+    }
+    if (current.status != OnboardingStatus.NOT_STARTED) {
       return
     }
     eligibilityHandled = true
-    scope.launch {
-      if (current.expenseCount > 0) {
-        userSettingsRepository.setInitialOnboardingStatus(OnboardingStatus.COMPLETED)
-      } else {
-        userSettingsRepository.setInitialOnboardingStatus(OnboardingStatus.IN_PROGRESS)
-        analytics.onboardingStarted()
-      }
+    if (current.expenseCount > 0) {
+      persist { it.copy(status = OnboardingStatus.COMPLETED) }
+    } else {
+      persist { it.copy(status = OnboardingStatus.IN_PROGRESS) }
+      analytics.onboardingStarted()
     }
   }
 
@@ -363,29 +374,33 @@ class DefaultOnboardingManager(
             } else {
               null
             }
-        else ->
-            when (current.surface) {
-              OnboardingSurface.ADD_EXPENSE ->
-                  when (current.addExpenseStep) {
-                    AddExpenseStep.ENTER_AMOUNT -> InitialOnboardingStep.ENTER_AMOUNT
-                    AddExpenseStep.CATEGORIZE -> InitialOnboardingStep.CATEGORIZE
-                    AddExpenseStep.SAVE -> InitialOnboardingStep.SAVE
-                  }
-              OnboardingSurface.INBOX ->
-                  if (current.branch == OnboardingBranch.MANUAL) {
-                    null
-                  } else {
-                    InitialOnboardingStep.SMS_REVIEW
-                  }
-              OnboardingSurface.MAIN_HOME ->
-                  when {
-                    current.branch == OnboardingBranch.MANUAL -> InitialOnboardingStep.MANUAL_ADD
-                    !current.smsPermissionGranted -> InitialOnboardingStep.SMS_DISCOVERY
-                    current.pendingCandidates > 0 -> InitialOnboardingStep.SMS_GUIDE_TO_INBOX
-                    else -> InitialOnboardingStep.MANUAL_ADD
-                  }
-              else -> null
+        else -> deriveStepForSurface(current)
+      }
+
+  private fun deriveStepForSurface(current: OnboardingInputs): InitialOnboardingStep? =
+      when (current.surface) {
+        OnboardingSurface.ADD_EXPENSE ->
+            when (current.addExpenseStep) {
+              AddExpenseStep.ENTER_AMOUNT -> InitialOnboardingStep.ENTER_AMOUNT
+              AddExpenseStep.CATEGORIZE -> InitialOnboardingStep.CATEGORIZE
+              AddExpenseStep.SAVE -> InitialOnboardingStep.SAVE
             }
+        OnboardingSurface.INBOX ->
+            if (current.branch == OnboardingBranch.MANUAL) {
+              null
+            } else {
+              InitialOnboardingStep.SMS_REVIEW
+            }
+        OnboardingSurface.MAIN_HOME -> deriveHomeStep(current)
+        else -> null
+      }
+
+  private fun deriveHomeStep(current: OnboardingInputs): InitialOnboardingStep =
+      when {
+        current.branch == OnboardingBranch.MANUAL -> InitialOnboardingStep.MANUAL_ADD
+        !current.smsPermissionGranted -> InitialOnboardingStep.SMS_DISCOVERY
+        current.pendingCandidates > 0 -> InitialOnboardingStep.SMS_GUIDE_TO_INBOX
+        else -> InitialOnboardingStep.MANUAL_ADD
       }
 
   private fun deriveSecondaryTutorial(current: OnboardingInputs): SecondaryTutorial? {
@@ -440,26 +455,28 @@ class DefaultOnboardingManager(
     }
   }
 
-  override fun onAddExpenseFlowCompleted() {
+  override fun onAddExpenseFlowFinished(completed: Boolean) {
     update { copy(addExpenseStep = AddExpenseStep.ENTER_AMOUNT) }
-    if (inputs.value.status == OnboardingStatus.IN_PROGRESS) {
+    if (completed && inputs.value.status == OnboardingStatus.IN_PROGRESS) {
       analytics.firstExpenseRegistered()
-      scope.launch { userSettingsRepository.setOnboardingValuePending(true) }
+      persist { it.copy(valuePending = true) }
     }
   }
 
-  override fun onAddExpenseFlowCancelled() {
-    update { copy(addExpenseStep = AddExpenseStep.ENTER_AMOUNT) }
+  override fun onCoachMarkAction(action: CoachMarkAction) {
+    when (action) {
+      CoachMarkAction.SKIP -> skipCurrentStep()
+      CoachMarkAction.DISMISS -> dismissCurrent()
+      CoachMarkAction.CONFIRM -> confirmCurrent()
+    }
   }
 
-  override fun skipCurrentStep() {
+  private fun skipCurrentStep() {
     when (val current = _coachMark.value) {
       is CoachMark.Initial -> {
         if (current.step.canSkipStep) {
           analytics.stepSkipped(current.step.name)
-          scope.launch {
-            userSettingsRepository.setInitialOnboardingBranch(OnboardingBranch.MANUAL)
-          }
+          persist { it.copy(branch = OnboardingBranch.MANUAL) }
         }
       }
       is CoachMark.Secondary -> dismissCurrent()
@@ -467,13 +484,11 @@ class DefaultOnboardingManager(
     }
   }
 
-  override fun dismissCurrent() {
+  private fun dismissCurrent() {
     when (val current = _coachMark.value) {
       is CoachMark.Initial -> {
         analytics.onboardingDismissed()
-        scope.launch {
-          userSettingsRepository.setInitialOnboardingStatus(OnboardingStatus.DISMISSED)
-        }
+        persist { it.copy(status = OnboardingStatus.DISMISSED) }
       }
       is CoachMark.Secondary -> {
         analytics.stepSkipped(current.tutorial.name)
@@ -483,16 +498,13 @@ class DefaultOnboardingManager(
     }
   }
 
-  override fun confirmCurrent() {
+  private fun confirmCurrent() {
     when (val current = _coachMark.value) {
       is CoachMark.Initial -> {
         if (current.step == InitialOnboardingStep.VALUE) {
           analytics.stepCompleted(current.step.name)
           analytics.initialOnboardingCompleted()
-          scope.launch {
-            userSettingsRepository.setOnboardingValuePending(false)
-            userSettingsRepository.setInitialOnboardingStatus(OnboardingStatus.COMPLETED)
-          }
+          persist { it.copy(valuePending = false, status = OnboardingStatus.COMPLETED) }
         }
       }
       is CoachMark.Secondary -> {
@@ -505,11 +517,11 @@ class DefaultOnboardingManager(
 
   private fun persistTutorialState(tutorial: SecondaryTutorial, state: TutorialState) {
     update { copy(activeSecondary = null) }
-    scope.launch {
+    persist { persisted ->
       when (tutorial) {
-        SecondaryTutorial.POCKETS -> userSettingsRepository.setPocketsTutorialState(state)
-        SecondaryTutorial.ANALYTICS -> userSettingsRepository.setAnalyticsTutorialState(state)
-        SecondaryTutorial.CATEGORIES -> userSettingsRepository.setCategoriesTutorialState(state)
+        SecondaryTutorial.POCKETS -> persisted.copy(pocketsTutorialState = state)
+        SecondaryTutorial.ANALYTICS -> persisted.copy(analyticsTutorialState = state)
+        SecondaryTutorial.CATEGORIES -> persisted.copy(categoriesTutorialState = state)
       }
     }
   }
@@ -528,9 +540,7 @@ class FakeOnboardingManager(
 
   override val targetBounds: Map<OnboardingTargetId, Rect> = emptyMap()
 
-  override fun registerTarget(id: OnboardingTargetId, bounds: Rect) = Unit
-
-  override fun unregisterTarget(id: OnboardingTargetId) = Unit
+  override fun setTargetBounds(id: OnboardingTargetId, bounds: Rect?) = Unit
 
   override fun start() = Unit
 
@@ -546,13 +556,7 @@ class FakeOnboardingManager(
 
   override fun onCategorySelectorOpened() = Unit
 
-  override fun onAddExpenseFlowCompleted() = Unit
+  override fun onAddExpenseFlowFinished(completed: Boolean) = Unit
 
-  override fun onAddExpenseFlowCancelled() = Unit
-
-  override fun skipCurrentStep() = Unit
-
-  override fun dismissCurrent() = Unit
-
-  override fun confirmCurrent() = Unit
+  override fun onCoachMarkAction(action: CoachMarkAction) = Unit
 }

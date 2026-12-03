@@ -14,6 +14,7 @@ import com.base.feature.settings.UserSettingsRepository
 import com.base.feature.sms.FakeSmsImportHistory
 import com.base.feature.sms.FakeSmsInboxReader
 import com.base.onboarding.OnboardingStatus
+import com.base.onboarding.PersistedOnboardingState
 import com.base.onboarding.TutorialState
 import com.base.sms.FakeSmsRemoteConfigStore
 import com.base.sms.SmsImportHistory
@@ -70,10 +71,13 @@ fun integrationTestModule() = module {
   single {
     FakeUserSettingsRepository(
         initialDefaultCategoriesSeeded = true,
-        initialInitialOnboardingStatus = OnboardingStatus.COMPLETED,
-        initialPocketsTutorialState = TutorialState.COMPLETED,
-        initialAnalyticsTutorialState = TutorialState.COMPLETED,
-        initialCategoriesTutorialState = TutorialState.COMPLETED,
+        initialOnboardingState =
+            PersistedOnboardingState(
+                status = OnboardingStatus.COMPLETED,
+                pocketsTutorialState = TutorialState.COMPLETED,
+                analyticsTutorialState = TutorialState.COMPLETED,
+                categoriesTutorialState = TutorialState.COMPLETED,
+            ),
     )
   }
       .bind<UserSettingsRepository>()

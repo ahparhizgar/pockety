@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.base.calendar.CalendarType
 import com.base.onboarding.OnboardingBranch
 import com.base.onboarding.OnboardingStatus
+import com.base.onboarding.PersistedOnboardingState
 import com.base.onboarding.TutorialState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,12 +44,7 @@ interface UserSettingsRepository {
   val analyticsPeriodMode: Flow<AnalyticsPeriodMode>
   val analyticsLastDaysWindow: Flow<Int>
   val storedVersionCode: Flow<Int>
-  val initialOnboardingStatus: Flow<OnboardingStatus>
-  val initialOnboardingBranch: Flow<OnboardingBranch>
-  val onboardingValuePending: Flow<Boolean>
-  val pocketsTutorialState: Flow<TutorialState>
-  val analyticsTutorialState: Flow<TutorialState>
-  val categoriesTutorialState: Flow<TutorialState>
+  val onboardingState: Flow<PersistedOnboardingState>
 
   suspend fun setCalendarType(type: CalendarType)
 
@@ -66,17 +62,7 @@ interface UserSettingsRepository {
 
   suspend fun setStoredVersionCode(versionCode: Int)
 
-  suspend fun setInitialOnboardingStatus(status: OnboardingStatus)
-
-  suspend fun setInitialOnboardingBranch(branch: OnboardingBranch)
-
-  suspend fun setOnboardingValuePending(pending: Boolean)
-
-  suspend fun setPocketsTutorialState(state: TutorialState)
-
-  suspend fun setAnalyticsTutorialState(state: TutorialState)
-
-  suspend fun setCategoriesTutorialState(state: TutorialState)
+  suspend fun setOnboardingState(state: PersistedOnboardingState)
 }
 
 class DataStoreUserSettingsRepository(
@@ -168,66 +154,42 @@ class DataStoreUserSettingsRepository(
     dataStore.edit { preferences -> preferences[storedVersionCodeKey] = versionCode }
   }
 
-  override val initialOnboardingStatus: Flow<OnboardingStatus> =
+  override val onboardingState: Flow<PersistedOnboardingState> =
       dataStore.data.map { preferences ->
-        val saved = preferences[initialOnboardingStatusKey]
-        saved?.let { runCatching { OnboardingStatus.valueOf(it) }.getOrNull() }
-            ?: OnboardingStatus.NOT_STARTED
+        PersistedOnboardingState(
+            status =
+                preferences[initialOnboardingStatusKey]?.let {
+                  runCatching { OnboardingStatus.valueOf(it) }.getOrNull()
+                } ?: OnboardingStatus.NOT_STARTED,
+            branch =
+                preferences[initialOnboardingBranchKey]?.let {
+                  runCatching { OnboardingBranch.valueOf(it) }.getOrNull()
+                } ?: OnboardingBranch.NONE,
+            valuePending = preferences[onboardingValuePendingKey] ?: false,
+            pocketsTutorialState =
+                preferences[pocketsTutorialStateKey]?.let {
+                  runCatching { TutorialState.valueOf(it) }.getOrNull()
+                } ?: TutorialState.NOT_SHOWN,
+            analyticsTutorialState =
+                preferences[analyticsTutorialStateKey]?.let {
+                  runCatching { TutorialState.valueOf(it) }.getOrNull()
+                } ?: TutorialState.NOT_SHOWN,
+            categoriesTutorialState =
+                preferences[categoriesTutorialStateKey]?.let {
+                  runCatching { TutorialState.valueOf(it) }.getOrNull()
+                } ?: TutorialState.NOT_SHOWN,
+        )
       }
 
-  override suspend fun setInitialOnboardingStatus(status: OnboardingStatus) {
-    dataStore.edit { preferences -> preferences[initialOnboardingStatusKey] = status.name }
-  }
-
-  override val initialOnboardingBranch: Flow<OnboardingBranch> =
-      dataStore.data.map { preferences ->
-        val saved = preferences[initialOnboardingBranchKey]
-        saved?.let { runCatching { OnboardingBranch.valueOf(it) }.getOrNull() }
-            ?: OnboardingBranch.NONE
-      }
-
-  override suspend fun setInitialOnboardingBranch(branch: OnboardingBranch) {
-    dataStore.edit { preferences -> preferences[initialOnboardingBranchKey] = branch.name }
-  }
-
-  override val onboardingValuePending: Flow<Boolean> =
-      dataStore.data.map { preferences -> preferences[onboardingValuePendingKey] ?: false }
-
-  override suspend fun setOnboardingValuePending(pending: Boolean) {
-    dataStore.edit { preferences -> preferences[onboardingValuePendingKey] = pending }
-  }
-
-  override val pocketsTutorialState: Flow<TutorialState> =
-      dataStore.data.map { preferences ->
-        val saved = preferences[pocketsTutorialStateKey]
-        saved?.let { runCatching { TutorialState.valueOf(it) }.getOrNull() }
-            ?: TutorialState.NOT_SHOWN
-      }
-
-  override suspend fun setPocketsTutorialState(state: TutorialState) {
-    dataStore.edit { preferences -> preferences[pocketsTutorialStateKey] = state.name }
-  }
-
-  override val analyticsTutorialState: Flow<TutorialState> =
-      dataStore.data.map { preferences ->
-        val saved = preferences[analyticsTutorialStateKey]
-        saved?.let { runCatching { TutorialState.valueOf(it) }.getOrNull() }
-            ?: TutorialState.NOT_SHOWN
-      }
-
-  override suspend fun setAnalyticsTutorialState(state: TutorialState) {
-    dataStore.edit { preferences -> preferences[analyticsTutorialStateKey] = state.name }
-  }
-
-  override val categoriesTutorialState: Flow<TutorialState> =
-      dataStore.data.map { preferences ->
-        val saved = preferences[categoriesTutorialStateKey]
-        saved?.let { runCatching { TutorialState.valueOf(it) }.getOrNull() }
-            ?: TutorialState.NOT_SHOWN
-      }
-
-  override suspend fun setCategoriesTutorialState(state: TutorialState) {
-    dataStore.edit { preferences -> preferences[categoriesTutorialStateKey] = state.name }
+  override suspend fun setOnboardingState(state: PersistedOnboardingState) {
+    dataStore.edit { preferences ->
+      preferences[initialOnboardingStatusKey] = state.status.name
+      preferences[initialOnboardingBranchKey] = state.branch.name
+      preferences[onboardingValuePendingKey] = state.valuePending
+      preferences[pocketsTutorialStateKey] = state.pocketsTutorialState.name
+      preferences[analyticsTutorialStateKey] = state.analyticsTutorialState.name
+      preferences[categoriesTutorialStateKey] = state.categoriesTutorialState.name
+    }
   }
 }
 
@@ -241,12 +203,7 @@ class FakeUserSettingsRepository(
     initialAnalyticsPeriodMode: AnalyticsPeriodMode = AnalyticsPeriodMode.MONTHLY,
     initialAnalyticsLastDaysWindow: Int = DEFAULT_ANALYTICS_LAST_DAYS_WINDOW,
     initialStoredVersionCode: Int = 0,
-    initialInitialOnboardingStatus: OnboardingStatus = OnboardingStatus.NOT_STARTED,
-    initialInitialOnboardingBranch: OnboardingBranch = OnboardingBranch.NONE,
-    initialOnboardingValuePending: Boolean = false,
-    initialPocketsTutorialState: TutorialState = TutorialState.NOT_SHOWN,
-    initialAnalyticsTutorialState: TutorialState = TutorialState.NOT_SHOWN,
-    initialCategoriesTutorialState: TutorialState = TutorialState.NOT_SHOWN,
+    initialOnboardingState: PersistedOnboardingState = PersistedOnboardingState(),
 ) : UserSettingsRepository {
   private val _calendarType = MutableStateFlow(initialCalendarType)
   override val calendarType: Flow<CalendarType> = _calendarType
@@ -272,23 +229,8 @@ class FakeUserSettingsRepository(
   private val _storedVersionCode = MutableStateFlow(initialStoredVersionCode)
   override val storedVersionCode: Flow<Int> = _storedVersionCode
 
-  private val _initialOnboardingStatus = MutableStateFlow(initialInitialOnboardingStatus)
-  override val initialOnboardingStatus: Flow<OnboardingStatus> = _initialOnboardingStatus
-
-  private val _initialOnboardingBranch = MutableStateFlow(initialInitialOnboardingBranch)
-  override val initialOnboardingBranch: Flow<OnboardingBranch> = _initialOnboardingBranch
-
-  private val _onboardingValuePending = MutableStateFlow(initialOnboardingValuePending)
-  override val onboardingValuePending: Flow<Boolean> = _onboardingValuePending
-
-  private val _pocketsTutorialState = MutableStateFlow(initialPocketsTutorialState)
-  override val pocketsTutorialState: Flow<TutorialState> = _pocketsTutorialState
-
-  private val _analyticsTutorialState = MutableStateFlow(initialAnalyticsTutorialState)
-  override val analyticsTutorialState: Flow<TutorialState> = _analyticsTutorialState
-
-  private val _categoriesTutorialState = MutableStateFlow(initialCategoriesTutorialState)
-  override val categoriesTutorialState: Flow<TutorialState> = _categoriesTutorialState
+  private val _onboardingState = MutableStateFlow(initialOnboardingState)
+  override val onboardingState: Flow<PersistedOnboardingState> = _onboardingState
 
   override suspend fun setCalendarType(type: CalendarType) {
     _calendarType.value = type
@@ -322,27 +264,7 @@ class FakeUserSettingsRepository(
     _storedVersionCode.value = versionCode
   }
 
-  override suspend fun setInitialOnboardingStatus(status: OnboardingStatus) {
-    _initialOnboardingStatus.value = status
-  }
-
-  override suspend fun setInitialOnboardingBranch(branch: OnboardingBranch) {
-    _initialOnboardingBranch.value = branch
-  }
-
-  override suspend fun setOnboardingValuePending(pending: Boolean) {
-    _onboardingValuePending.value = pending
-  }
-
-  override suspend fun setPocketsTutorialState(state: TutorialState) {
-    _pocketsTutorialState.value = state
-  }
-
-  override suspend fun setAnalyticsTutorialState(state: TutorialState) {
-    _analyticsTutorialState.value = state
-  }
-
-  override suspend fun setCategoriesTutorialState(state: TutorialState) {
-    _categoriesTutorialState.value = state
+  override suspend fun setOnboardingState(state: PersistedOnboardingState) {
+    _onboardingState.value = state
   }
 }

@@ -6,12 +6,14 @@ import com.base.db.FakeExpenseFactory
 import com.base.db.FakeExpenseRepository
 import com.base.feature.settings.FakeUserSettingsRepository
 import com.base.onboarding.CoachMark
+import com.base.onboarding.CoachMarkAction
 import com.base.onboarding.DefaultOnboardingManager
 import com.base.onboarding.InitialOnboardingStep
 import com.base.onboarding.NoOpOnboardingAnalytics
 import com.base.onboarding.OnboardingBranch
 import com.base.onboarding.OnboardingStatus
 import com.base.onboarding.OnboardingSurface
+import com.base.onboarding.PersistedOnboardingState
 import com.base.onboarding.SecondaryTutorial
 import com.base.onboarding.TutorialState
 import com.base.permission.FakePermissionController
@@ -46,7 +48,7 @@ class OnboardingManagerTest : BehaviorSpec() {
         beforeEach { testCoroutineScheduler.advanceUntilIdle() }
 
         Then("the initial onboarding starts at SMS discovery") {
-          settings.initialOnboardingStatus.first() shouldBe OnboardingStatus.IN_PROGRESS
+          settings.onboardingState.first().status shouldBe OnboardingStatus.IN_PROGRESS
           manager.coachMark.value shouldBe CoachMark.Initial(InitialOnboardingStep.SMS_DISCOVERY)
         }
       }
@@ -54,12 +56,12 @@ class OnboardingManagerTest : BehaviorSpec() {
       When("the user skips the SMS step") {
         beforeEach {
           testCoroutineScheduler.advanceUntilIdle()
-          manager.skipCurrentStep()
+          manager.onCoachMarkAction(CoachMarkAction.SKIP)
           testCoroutineScheduler.advanceUntilIdle()
         }
 
         Then("the branch becomes manual and the add-expense step shows") {
-          settings.initialOnboardingBranch.first() shouldBe OnboardingBranch.MANUAL
+          settings.onboardingState.first().branch shouldBe OnboardingBranch.MANUAL
           manager.coachMark.value shouldBe CoachMark.Initial(InitialOnboardingStep.MANUAL_ADD)
         }
       }
@@ -67,12 +69,12 @@ class OnboardingManagerTest : BehaviorSpec() {
       When("the user dismisses the onboarding") {
         beforeEach {
           testCoroutineScheduler.advanceUntilIdle()
-          manager.dismissCurrent()
+          manager.onCoachMarkAction(CoachMarkAction.DISMISS)
           testCoroutineScheduler.advanceUntilIdle()
         }
 
         Then("the onboarding is dismissed and no coach mark shows") {
-          settings.initialOnboardingStatus.first() shouldBe OnboardingStatus.DISMISSED
+          settings.onboardingState.first().status shouldBe OnboardingStatus.DISMISSED
           manager.coachMark.value shouldBe null
         }
       }
@@ -99,7 +101,7 @@ class OnboardingManagerTest : BehaviorSpec() {
         beforeEach { testCoroutineScheduler.advanceUntilIdle() }
 
         Then("the initial onboarding is silently completed and never shows") {
-          settings.initialOnboardingStatus.first() shouldBe OnboardingStatus.COMPLETED
+          settings.onboardingState.first().status shouldBe OnboardingStatus.COMPLETED
           manager.coachMark.value shouldBe null
         }
       }
@@ -160,8 +162,11 @@ class OnboardingManagerTest : BehaviorSpec() {
     Given("a user registering an expense manually") {
       val settings by testValue {
         FakeUserSettingsRepository(
-            initialInitialOnboardingStatus = OnboardingStatus.IN_PROGRESS,
-            initialInitialOnboardingBranch = OnboardingBranch.MANUAL,
+            initialOnboardingState =
+                PersistedOnboardingState(
+                    status = OnboardingStatus.IN_PROGRESS,
+                    branch = OnboardingBranch.MANUAL,
+                ),
         )
       }
       val manager by testValue {
@@ -220,12 +225,12 @@ class OnboardingManagerTest : BehaviorSpec() {
           testCoroutineScheduler.advanceUntilIdle()
           manager.pushOverlaySurface(OnboardingSurface.ADD_EXPENSE)
           manager.popOverlaySurface(OnboardingSurface.ADD_EXPENSE)
-          manager.onAddExpenseFlowCancelled()
+          manager.onAddExpenseFlowFinished(completed = false)
           testCoroutineScheduler.advanceUntilIdle()
         }
 
         Then("the onboarding stays in progress at the manual add step") {
-          settings.initialOnboardingStatus.first() shouldBe OnboardingStatus.IN_PROGRESS
+          settings.onboardingState.first().status shouldBe OnboardingStatus.IN_PROGRESS
           manager.coachMark.value shouldBe CoachMark.Initial(InitialOnboardingStep.MANUAL_ADD)
         }
       }
@@ -236,7 +241,7 @@ class OnboardingManagerTest : BehaviorSpec() {
           manager.pushOverlaySurface(OnboardingSurface.ADD_EXPENSE)
           manager.onAmountValidityChanged(true)
           manager.popOverlaySurface(OnboardingSurface.ADD_EXPENSE)
-          manager.onAddExpenseFlowCompleted()
+          manager.onAddExpenseFlowFinished(completed = true)
           testCoroutineScheduler.advanceUntilIdle()
         }
 
@@ -248,15 +253,15 @@ class OnboardingManagerTest : BehaviorSpec() {
       When("the value step is confirmed") {
         beforeEach {
           testCoroutineScheduler.advanceUntilIdle()
-          manager.onAddExpenseFlowCompleted()
+          manager.onAddExpenseFlowFinished(completed = true)
           testCoroutineScheduler.advanceUntilIdle()
-          manager.confirmCurrent()
+          manager.onCoachMarkAction(CoachMarkAction.CONFIRM)
           testCoroutineScheduler.advanceUntilIdle()
         }
 
         Then("the initial onboarding is completed and nothing shows") {
-          settings.initialOnboardingStatus.first() shouldBe OnboardingStatus.COMPLETED
-          settings.onboardingValuePending.first() shouldBe false
+          settings.onboardingState.first().status shouldBe OnboardingStatus.COMPLETED
+          settings.onboardingState.first().valuePending shouldBe false
           manager.coachMark.value shouldBe null
         }
       }
@@ -265,7 +270,8 @@ class OnboardingManagerTest : BehaviorSpec() {
     Given("a user whose initial onboarding is finished") {
       val settings by testValue {
         FakeUserSettingsRepository(
-            initialInitialOnboardingStatus = OnboardingStatus.COMPLETED,
+            initialOnboardingState =
+                PersistedOnboardingState(status = OnboardingStatus.COMPLETED),
         )
       }
       val expenseRepository by testValue {
@@ -300,12 +306,12 @@ class OnboardingManagerTest : BehaviorSpec() {
           testCoroutineScheduler.advanceUntilIdle()
           manager.onMainSurfaceChanged(OnboardingSurface.MAIN_POCKETS)
           testCoroutineScheduler.advanceUntilIdle()
-          manager.confirmCurrent()
+          manager.onCoachMarkAction(CoachMarkAction.CONFIRM)
           testCoroutineScheduler.advanceUntilIdle()
         }
 
         Then("it is persisted as completed and never shows again") {
-          settings.pocketsTutorialState.first() shouldBe TutorialState.COMPLETED
+          settings.onboardingState.first().pocketsTutorialState shouldBe TutorialState.COMPLETED
           manager.coachMark.value shouldBe null
         }
       }
@@ -315,7 +321,7 @@ class OnboardingManagerTest : BehaviorSpec() {
           testCoroutineScheduler.advanceUntilIdle()
           manager.onMainSurfaceChanged(OnboardingSurface.MAIN_POCKETS)
           testCoroutineScheduler.advanceUntilIdle()
-          manager.confirmCurrent()
+          manager.onCoachMarkAction(CoachMarkAction.CONFIRM)
           manager.onMainSurfaceChanged(OnboardingSurface.MAIN_ANALYTICS)
           testCoroutineScheduler.advanceUntilIdle()
         }
@@ -329,7 +335,8 @@ class OnboardingManagerTest : BehaviorSpec() {
     Given("a user with enough expenses in a fresh session") {
       val settings by testValue {
         FakeUserSettingsRepository(
-            initialInitialOnboardingStatus = OnboardingStatus.COMPLETED,
+            initialOnboardingState =
+                PersistedOnboardingState(status = OnboardingStatus.COMPLETED),
         )
       }
       val manager by testValue {
@@ -375,8 +382,11 @@ class OnboardingManagerTest : BehaviorSpec() {
     Given("an interrupted onboarding resumed after a restart") {
       val settings by testValue {
         FakeUserSettingsRepository(
-            initialInitialOnboardingStatus = OnboardingStatus.IN_PROGRESS,
-            initialInitialOnboardingBranch = OnboardingBranch.MANUAL,
+            initialOnboardingState =
+                PersistedOnboardingState(
+                    status = OnboardingStatus.IN_PROGRESS,
+                    branch = OnboardingBranch.MANUAL,
+                ),
         )
       }
       val manager by testValue {

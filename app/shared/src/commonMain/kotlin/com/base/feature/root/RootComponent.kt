@@ -242,11 +242,11 @@ class DefaultRootComponent(
                       cContext = cContext,
                       config = config,
                       onCompleted = {
-                        onboardingManager.onAddExpenseFlowCompleted()
+                        onboardingManager.onAddExpenseFlowFinished(completed = true)
                         rootNavigation.pop()
                       },
                       onCancelled = {
-                        onboardingManager.onAddExpenseFlowCancelled()
+                        onboardingManager.onAddExpenseFlowFinished(completed = false)
                         rootNavigation.pop()
                       },
                   )
