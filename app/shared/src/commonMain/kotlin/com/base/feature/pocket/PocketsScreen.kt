@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -182,11 +181,10 @@ fun PocketsEmptyState(
           color = MaterialTheme.colorScheme.surfaceContainerHigh,
       ) {
         Box(contentAlignment = Alignment.Center) {
-          Icon(
-              imageVector = Icons.Default.FolderOpen,
-              contentDescription = null,
-              modifier = Modifier.size(32.dp),
+          PocketGlyphIcon(
               tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              stitchColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+              glyphSize = 32.dp,
           )
         }
       }
