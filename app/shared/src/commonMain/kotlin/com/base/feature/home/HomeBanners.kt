@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.base.onboarding.OnboardingTargetId
+import com.base.onboarding.onboardingTarget
 import com.base.ui.ComponentPreviews
 import org.jetbrains.compose.resources.stringResource
 import pockety.app.shared.generated.resources.Res
@@ -47,7 +49,7 @@ fun SmsPermissionBanner(
               icon = Icons.Default.Sms,
               arrowDescription = stringResource(Res.string.enable_sms_permission_description),
           ),
-      modifier = modifier,
+      modifier = modifier.onboardingTarget(OnboardingTargetId.SMS_BANNER),
       onClick = onClick,
   ) {
     Text(
@@ -80,7 +82,7 @@ fun UndecidedExpensesBanner(
               icon = Icons.Default.Inbox,
               arrowDescription = stringResource(Res.string.view_undecided_expenses_description),
           ),
-      modifier = modifier,
+      modifier = modifier.onboardingTarget(OnboardingTargetId.UNDECIDED_BANNER),
       onClick = onClick,
   ) {
     UndecidedExpensesTitleRow(count = count)

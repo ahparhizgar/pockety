@@ -55,6 +55,8 @@ import com.base.calendar.CalendarDate
 import com.base.calendar.CalendarType
 import com.base.feature.category.add.resolveCategoryIcon
 import com.base.feature.settings.AnalyticsPeriodMode
+import com.base.onboarding.OnboardingTargetId
+import com.base.onboarding.onboardingTarget
 import com.base.feature.settings.AppLanguage
 import com.base.ui.ComponentPreviews
 import com.base.ui.ScreenPreviews
@@ -220,6 +222,7 @@ private fun AnalyticsContent(
       PeriodSwitcherCard(
           component = component,
           state = state,
+          modifier = Modifier.onboardingTarget(OnboardingTargetId.ANALYTICS_SUMMARY),
       )
     }
 

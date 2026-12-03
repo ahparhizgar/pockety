@@ -37,6 +37,8 @@ import com.base.feature.category.CategoryOptionItem
 import com.base.feature.category.CategorySearchField
 import com.base.feature.category.CreateCategoryButton
 import com.base.feature.category.add.resolveCategoryIcon
+import com.base.onboarding.OnboardingTargetId
+import com.base.onboarding.onboardingTarget
 import com.base.ui.ScreenPreviews
 import com.base.ui.components.PocketyTopAppBar
 import org.jetbrains.compose.resources.stringResource
@@ -111,7 +113,9 @@ private fun CategorySelectionContent(
 
       CreateCategoryButton(
           onClick = component::onCreateCategoryClicked,
-          modifier = Modifier.testTag("create-category-button"),
+          modifier =
+              Modifier.testTag("create-category-button")
+                  .onboardingTarget(OnboardingTargetId.CREATE_CATEGORY_BUTTON),
       )
     }
   }

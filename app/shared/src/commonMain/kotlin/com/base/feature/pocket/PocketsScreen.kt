@@ -33,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import com.base.onboarding.OnboardingTargetId
+import com.base.onboarding.onboardingTarget
 import com.base.ui.ComponentPreviews
 import com.base.ui.ScreenPreviews
 import com.base.ui.components.PocketyTopAppBar
@@ -78,7 +80,9 @@ fun PocketsScreen(
                       MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
               )
             },
-            modifier = Modifier.testTag("add-pocket-fab"),
+            modifier =
+                Modifier.testTag("add-pocket-fab")
+                    .onboardingTarget(OnboardingTargetId.ADD_POCKET_BUTTON),
         )
       },
   ) { paddingValues ->

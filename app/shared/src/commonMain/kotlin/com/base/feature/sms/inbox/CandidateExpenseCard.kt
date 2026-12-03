@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.base.db.CandidateExpenseEntity
 import com.base.db.FakeCandidateExpenseEntityFactory
+import com.base.onboarding.OnboardingTargetId
+import com.base.onboarding.onboardingTarget
 import com.base.ui.ComponentPreviews
 import com.base.ui.money.moneyLabel
 import org.jetbrains.compose.resources.stringResource
@@ -164,7 +166,9 @@ private fun CandidateExpenseActions(
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        modifier = Modifier.testTag("candidate-open-button"),
+        modifier =
+            Modifier.testTag("candidate-open-button")
+                .onboardingTarget(OnboardingTargetId.CANDIDATE_OPEN),
     ) {
       Text(
           text = stringResource(Res.string.inbox_edit_open_action),

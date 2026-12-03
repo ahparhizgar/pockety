@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import com.base.onboarding.OnboardingTargetId
+import com.base.onboarding.onboardingTarget
 import com.base.ui.ScreenPreviews
 import com.base.ui.components.PocketyTopAppBar
 import com.base.ui.money.moneyLabel
@@ -63,7 +65,9 @@ fun HomeScreen(
                       MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
               )
             },
-            modifier = Modifier.testTag("add-expense-fab"),
+            modifier =
+                Modifier.testTag("add-expense-fab")
+                    .onboardingTarget(OnboardingTargetId.ADD_EXPENSE_FAB),
         )
       },
   ) { paddingValues ->
@@ -101,6 +105,7 @@ private fun HomeContent(
         MonthlyOutflowHeroCard(
             state = state,
             onDateClick = component::onAllMonthsClicked,
+            modifier = Modifier.onboardingTarget(OnboardingTargetId.MONTHLY_SUMMARY),
         )
 
         if (state.showMonthOverMonthCard) {

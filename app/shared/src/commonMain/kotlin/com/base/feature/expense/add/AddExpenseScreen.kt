@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.base.db.FakeCategoryFactory
 import com.base.db.FakePocketItemModelFactory
+import com.base.onboarding.OnboardingTargetId
+import com.base.onboarding.onboardingTarget
 import com.base.ui.RequestFocusOnce
 import com.base.ui.ScreenPreviews
 import com.base.ui.components.PocketyTopAppBar
@@ -230,7 +232,11 @@ private fun FormActions(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
-        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("save-button"),
+        modifier =
+            Modifier.fillMaxWidth()
+                .height(48.dp)
+                .testTag("save-button")
+                .onboardingTarget(OnboardingTargetId.SAVE_BUTTON),
     ) {
       if (isSaving) {
         CircularProgressIndicator(
@@ -339,7 +345,8 @@ private fun AmountHeroSurface(
               Modifier.weight(1f, fill = false)
                   .widthIn(min = 60.dp, max = 280.dp)
                   .focusRequester(focusRequester)
-                  .testTag("amount-field"),
+                  .testTag("amount-field")
+                  .onboardingTarget(OnboardingTargetId.AMOUNT_FIELD),
           textStyle =
               MaterialTheme.typography.displayLarge.copy(
                   fontWeight = FontWeight.Bold,

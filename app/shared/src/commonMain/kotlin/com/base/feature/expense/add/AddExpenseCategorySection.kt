@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.base.db.CategoryEntity
 import com.base.db.FakeCategoryFactory
 import com.base.feature.category.add.resolveCategoryIcon
+import com.base.onboarding.OnboardingTargetId
+import com.base.onboarding.onboardingTarget
 import com.base.ui.ComponentPreviews
 import org.jetbrains.compose.resources.stringResource
 import pockety.app.shared.generated.resources.Res
@@ -100,7 +102,9 @@ private fun CategorySelectionItemSurface(
   val hasCategory = selectedCategory != null
 
   Surface(
-      modifier = modifier.fillMaxWidth().testTag("selected-category-card"),
+      modifier =
+          modifier.fillMaxWidth().testTag("selected-category-card")
+              .onboardingTarget(OnboardingTargetId.CATEGORY_CARD),
       shape = RoundedCornerShape(16.dp),
       color = MaterialTheme.colorScheme.surfaceContainerLowest,
       shadowElevation = 1.dp,
