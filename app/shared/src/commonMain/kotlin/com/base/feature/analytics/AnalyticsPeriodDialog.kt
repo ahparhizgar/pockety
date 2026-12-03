@@ -157,41 +157,58 @@ private fun PeriodOptionsColumn(
         onClick = { onModeChange(AnalyticsPeriodMode.YEARLY) },
         testTag = "period-option-YEARLY",
     )
-    Column(
-        modifier =
-            Modifier.fillMaxWidth()
-                .border(
-                    width = 1.dp,
-                    color =
-                        if (mode == AnalyticsPeriodMode.LAST_DAYS) {
-                          MaterialTheme.colorScheme.primary
-                        } else {
-                          MaterialTheme.colorScheme.outlineVariant
-                        },
-                    shape = RoundedCornerShape(12.dp),
-                )
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-      PeriodOptionItem(
-          title =
-              periodDialogText(
-                  Res.string.analytics_period_recent_days,
-                  Res.string.analytics_period_recent_days_fa,
-              ),
-          selected = mode == AnalyticsPeriodMode.LAST_DAYS,
-          onClick = { onModeChange(AnalyticsPeriodMode.LAST_DAYS) },
-          testTag = "period-option-LAST_DAYS",
-      )
-      PeriodDaysField(
-          daysText = daysText,
-          onDaysChange = { input ->
-            onDaysChange(input.filter { it.isDigit() }.take(MAX_DAYS_DIGITS))
-            onModeChange(AnalyticsPeriodMode.LAST_DAYS)
-          },
-          onDone = onDone,
-      )
-    }
+    LastDaysOptionGroup(
+        mode = mode,
+        daysText = daysText,
+        onModeChange = onModeChange,
+        onDaysChange = onDaysChange,
+        onDone = onDone,
+    )
+  }
+}
+
+@Composable
+private fun LastDaysOptionGroup(
+    mode: AnalyticsPeriodMode,
+    daysText: String,
+    onModeChange: (AnalyticsPeriodMode) -> Unit,
+    onDaysChange: (String) -> Unit,
+    onDone: () -> Unit,
+) {
+  Column(
+      modifier =
+          Modifier.fillMaxWidth()
+              .border(
+                  width = 1.dp,
+                  color =
+                      if (mode == AnalyticsPeriodMode.LAST_DAYS) {
+                        MaterialTheme.colorScheme.primary
+                      } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                      },
+                  shape = RoundedCornerShape(12.dp),
+              )
+              .padding(horizontal = 8.dp, vertical = 4.dp),
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    PeriodOptionItem(
+        title =
+            periodDialogText(
+                Res.string.analytics_period_recent_days,
+                Res.string.analytics_period_recent_days_fa,
+            ),
+        selected = mode == AnalyticsPeriodMode.LAST_DAYS,
+        onClick = { onModeChange(AnalyticsPeriodMode.LAST_DAYS) },
+        testTag = "period-option-LAST_DAYS",
+    )
+    PeriodDaysField(
+        daysText = daysText,
+        onDaysChange = { input ->
+          onDaysChange(input.filter { it.isDigit() }.take(MAX_DAYS_DIGITS))
+          onModeChange(AnalyticsPeriodMode.LAST_DAYS)
+        },
+        onDone = onDone,
+    )
   }
 }
 
