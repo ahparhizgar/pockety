@@ -1,7 +1,7 @@
 package com.base.onboarding
 
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
 import com.base.Fake
 import com.base.db.CandidateExpenseRepository
 import com.base.db.ExpenseRepository
@@ -166,11 +166,11 @@ data class PersistedOnboardingState(
 interface OnboardingManager {
   val coachMark: StateFlow<CoachMark?>
 
-  /** Live bounds (in root coordinates) of every registered target; absent when not on screen. */
-  val targetBounds: Map<OnboardingTargetId, Rect>
+  /** Live layout coordinates of every registered target; absent when not on screen. */
+  val targetCoordinates: Map<OnboardingTargetId, LayoutCoordinates>
 
-  /** Registers a target's bounds while it is on screen; pass null when it leaves the screen. */
-  fun setTargetBounds(id: OnboardingTargetId, bounds: Rect?)
+  /** Registers a target's layout coordinates while it is on screen; null when it leaves. */
+  fun setTargetCoordinates(id: OnboardingTargetId, coordinates: LayoutCoordinates?)
 
   /** Starts state collection and evaluates eligibility. Called once by the root component. */
   fun start()
@@ -240,17 +240,18 @@ class DefaultOnboardingManager(
   private val _coachMark = MutableStateFlow<CoachMark?>(null)
   override val coachMark: StateFlow<CoachMark?> = _coachMark.asStateFlow()
 
-  override val targetBounds: MutableMap<OnboardingTargetId, Rect> = mutableStateMapOf()
+  override val targetCoordinates: MutableMap<OnboardingTargetId, LayoutCoordinates> =
+      mutableStateMapOf()
 
   private var eligibilityHandled = false
 
   private val persistMutex = Mutex()
 
-  override fun setTargetBounds(id: OnboardingTargetId, bounds: Rect?) {
-    if (bounds == null || bounds.width <= 0f || bounds.height <= 0f) {
-      targetBounds.remove(id)
+  override fun setTargetCoordinates(id: OnboardingTargetId, coordinates: LayoutCoordinates?) {
+    if (coordinates == null) {
+      targetCoordinates.remove(id)
     } else {
-      targetBounds[id] = bounds
+      targetCoordinates[id] = coordinates
     }
   }
 
@@ -538,9 +539,9 @@ class FakeOnboardingManager(
 ) : OnboardingManager {
   override val coachMark: StateFlow<CoachMark?> = MutableStateFlow(coachMark).asStateFlow()
 
-  override val targetBounds: Map<OnboardingTargetId, Rect> = emptyMap()
+  override val targetCoordinates: Map<OnboardingTargetId, LayoutCoordinates> = emptyMap()
 
-  override fun setTargetBounds(id: OnboardingTargetId, bounds: Rect?) = Unit
+  override fun setTargetCoordinates(id: OnboardingTargetId, coordinates: LayoutCoordinates?) = Unit
 
   override fun start() = Unit
 

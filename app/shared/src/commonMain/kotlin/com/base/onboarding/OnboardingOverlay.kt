@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,7 +21,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,7 +42,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -75,7 +75,6 @@ import pockety.app.shared.generated.resources.onboarding_review_body
 import pockety.app.shared.generated.resources.onboarding_review_title
 import pockety.app.shared.generated.resources.onboarding_save_body
 import pockety.app.shared.generated.resources.onboarding_save_title
-import pockety.app.shared.generated.resources.onboarding_skip
 import pockety.app.shared.generated.resources.onboarding_sms_body
 import pockety.app.shared.generated.resources.onboarding_sms_guide_body
 import pockety.app.shared.generated.resources.onboarding_sms_guide_title
@@ -122,28 +121,35 @@ private class OnboardingTargetNode(
     var id: OnboardingTargetId,
 ) : Modifier.Node(), GlobalPositionAwareModifierNode {
   override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
-    manager.setTargetBounds(id, coordinates.boundsInRoot())
+    manager.setTargetCoordinates(id, coordinates)
   }
 
   override fun onDetach() {
-    manager.setTargetBounds(id, null)
+    manager.setTargetCoordinates(id, null)
   }
 }
 
 private const val SCRIM_ALPHA = 0.6f
 private const val HOLE_PADDING_PX = 8f
 
+/** Stroke widths and alphas of the halo layers drawn around the spotlight, widest first. */
+@Suppress("MagicNumber")
+private val GLOW_STROKES = listOf(18f to 0.05f, 13f to 0.09f, 9f to 0.16f, 5f to 0.28f, 2.5f to 0.55f)
+
 /**
  * Full-screen onboarding overlay: dims everything except the current step's target (which stays
  * fully interactive — touches inside the spotlight pass through to the real UI), blocks touches
  * elsewhere, and anchors the coach mark card above or below the target depending on free space.
- * Renders nothing when there is no active coach mark or its target is not on screen.
+ * The spotlight is computed in the overlay's own coordinate space, so it always matches the real
+ * target exactly. Renders nothing when there is no active coach mark or its target is not on
+ * screen.
  */
 @Composable
 fun OnboardingOverlay(
     manager: OnboardingManager,
     modifier: Modifier = Modifier,
 ) {
+  var overlayCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
   val coachMark by manager.coachMark.collectAsState()
   val current = coachMark ?: return
   val target =
@@ -151,14 +157,27 @@ fun OnboardingOverlay(
         is CoachMark.Initial -> current.step.target
         is CoachMark.Secondary -> current.tutorial.target
       }
-  val bounds = manager.targetBounds[target] ?: return
+  val targetCoordinates = manager.targetCoordinates[target] ?: return
   val holeCornerRadius = with(LocalDensity.current) { 16.dp.toPx() }
 
-  BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+  BoxWithConstraints(
+      modifier =
+          modifier.fillMaxSize().onGloballyPositioned { coordinates ->
+            overlayCoordinates = coordinates
+          },
+  ) {
     val density = LocalDensity.current
     val screenWidthPx = with(density) { maxWidth.toPx() }
     val screenHeightPx = with(density) { maxHeight.toPx() }
-    val hole = bounds.inflate(HOLE_PADDING_PX)
+    val overlay = overlayCoordinates ?: return@BoxWithConstraints
+    val targetRect =
+        runCatching { overlay.localBoundingBoxOf(targetCoordinates, clipBounds = false) }
+            .getOrNull()
+            ?: return@BoxWithConstraints
+    if (targetRect.width <= 0f || targetRect.height <= 0f) {
+      return@BoxWithConstraints
+    }
+    val hole = targetRect.inflate(HOLE_PADDING_PX)
     ScrimLayer(hole = hole, holeCornerRadius = holeCornerRadius)
     var cardSize by remember { mutableStateOf(IntSize.Zero) }
     val gapPx = with(density) { 12.dp.toPx() }
@@ -177,11 +196,25 @@ fun OnboardingOverlay(
         } else {
           (hole.top - gapPx - cardSize.height).coerceAtLeast(marginPx)
         }
+    val caret =
+        if (cardSize.width > 0) {
+          val caretMarginPx = with(density) { 24.dp.toPx() }
+          CoachMarkCaret(
+              onTop = cardBelow,
+              offsetXPx =
+                  (hole.center.x - cardX).coerceIn(
+                      caretMarginPx,
+                      (cardSize.width - caretMarginPx).coerceAtLeast(caretMarginPx),
+                  ),
+          )
+        } else {
+          null
+        }
     CoachMarkCard(
         coachMark = current,
-        onSkip = { manager.onCoachMarkAction(CoachMarkAction.SKIP) },
         onDismiss = { manager.onCoachMarkAction(CoachMarkAction.DISMISS) },
         onConfirm = { manager.onCoachMarkAction(CoachMarkAction.CONFIRM) },
+        caret = caret,
         modifier =
             Modifier.offset { IntOffset(cardX.roundToInt(), cardY.roundToInt()) }
                 .onSizeChanged { cardSize = it },
@@ -195,7 +228,7 @@ private fun ScrimLayer(
     holeCornerRadius: Float,
 ) {
   val scrimColor = MaterialTheme.colorScheme.scrim
-  val borderColor = MaterialTheme.colorScheme.primary
+  val glowColor = MaterialTheme.colorScheme.primary
   Box(
       modifier =
           Modifier.fillMaxSize()
@@ -225,67 +258,109 @@ private fun ScrimLayer(
             )
           }
       drawPath(path = holePath, color = Color.Transparent, blendMode = BlendMode.Clear)
-      drawPath(path = holePath, color = borderColor, style = Stroke(width = 2.dp.toPx()))
+      GLOW_STROKES.forEach { (widthDp, alpha) ->
+        drawRoundRect(
+            color = glowColor.copy(alpha = alpha),
+            topLeft = hole.topLeft,
+            size = hole.size,
+            cornerRadius = CornerRadius(holeCornerRadius, holeCornerRadius),
+            style = Stroke(width = widthDp.dp.toPx()),
+        )
+      }
     }
   }
 }
 
+/** Where the card's pointer triangle sits: on its top or bottom edge, at a horizontal offset. */
+data class CoachMarkCaret(
+    val onTop: Boolean,
+    val offsetXPx: Float,
+)
+
 /**
- * The coach mark card: a short title and description plus the actions for the current step — Skip
- * for optional (SMS) steps, a dismiss button for every non-final step, and a Got it button for the
- * final step and for secondary tutorials. There is intentionally no Next button: interactive steps
- * advance through the user's real actions.
+ * The coach mark card: a short title and description, a small pointer triangle toward the target,
+ * a close (✕) icon in the top corner that dismisses the tutorial, and a Got it button on the
+ * final step and for secondary tutorials. There is intentionally no Next button: interactive
+ * steps advance through the user's real actions.
  */
 @Composable
 fun CoachMarkCard(
     coachMark: CoachMark,
-    onSkip: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
+    caret: CoachMarkCaret? = null,
 ) {
-  val canSkip = coachMark is CoachMark.Initial && coachMark.step.canSkipStep
   val isFinal =
       coachMark is CoachMark.Secondary ||
           (coachMark is CoachMark.Initial && coachMark.step == InitialOnboardingStep.VALUE)
-  Surface(
-      shape = RoundedCornerShape(16.dp),
-      color = MaterialTheme.colorScheme.surfaceContainerHigh,
-      shadowElevation = 6.dp,
-      modifier = modifier.widthIn(max = 320.dp),
-  ) {
-    Column(
-        modifier = Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+  val cardColor = MaterialTheme.colorScheme.surfaceContainerHigh
+  Box(modifier = modifier.widthIn(max = 320.dp)) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = cardColor,
+        shadowElevation = 6.dp,
     ) {
-      Text(
-          text = stringResource(coachMarkTitle(coachMark)),
-          style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-          color = MaterialTheme.colorScheme.onSurface,
-      )
-      Text(
-          text = stringResource(coachMarkBody(coachMark)),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Row(
-          modifier = Modifier.padding(top = 4.dp),
-          verticalAlignment = Alignment.CenterVertically,
+      Column(
+          modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 44.dp, bottom = 16.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        if (canSkip) {
-          TextButton(onClick = onSkip) { Text(text = stringResource(Res.string.onboarding_skip)) }
-        }
-        Spacer(modifier = Modifier.weight(1f))
+        Text(
+            text = stringResource(coachMarkTitle(coachMark)),
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = stringResource(coachMarkBody(coachMark)),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (isFinal) {
-          Button(onClick = onConfirm) { Text(text = stringResource(Res.string.onboarding_got_it)) }
-        } else {
-          IconButton(onClick = onDismiss) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = stringResource(Res.string.onboarding_dismiss),
-            )
+          Row(modifier = Modifier.padding(top = 4.dp)) {
+            Spacer(modifier = Modifier.weight(1f))
+            Button(onClick = onConfirm) {
+              Text(text = stringResource(Res.string.onboarding_got_it))
+            }
           }
         }
+      }
+    }
+    IconButton(
+        onClick = onDismiss,
+        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+    ) {
+      Icon(
+          imageVector = Icons.Default.Close,
+          contentDescription = stringResource(Res.string.onboarding_dismiss),
+      )
+    }
+    if (caret != null) {
+      val density = LocalDensity.current
+      Canvas(
+          modifier =
+              Modifier.size(width = 16.dp, height = 9.dp)
+                  .align(if (caret.onTop) Alignment.TopStart else Alignment.BottomStart)
+                  .offset {
+                    IntOffset(
+                        x = (caret.offsetXPx - with(density) { 8.dp.toPx() }).roundToInt(),
+                        y = if (caret.onTop) -8 else 8,
+                    )
+                  },
+      ) {
+        val path =
+            Path().apply {
+              if (caret.onTop) {
+                moveTo(0f, size.height)
+                lineTo(size.width / 2f, 0f)
+                lineTo(size.width, size.height)
+              } else {
+                moveTo(0f, 0f)
+                lineTo(size.width / 2f, size.height)
+                lineTo(size.width, 0f)
+              }
+              close()
+            }
+        drawPath(path = path, color = cardColor)
       }
     }
   }
@@ -343,13 +418,12 @@ private fun CoachMarkCardPreview() {
     ) {
       CoachMarkCard(
           coachMark = CoachMark.Initial(InitialOnboardingStep.SMS_DISCOVERY),
-          onSkip = {},
           onDismiss = {},
           onConfirm = {},
+          caret = CoachMarkCaret(onTop = true, offsetXPx = 60f),
       )
       CoachMarkCard(
           coachMark = CoachMark.Initial(InitialOnboardingStep.VALUE),
-          onSkip = {},
           onDismiss = {},
           onConfirm = {},
       )
