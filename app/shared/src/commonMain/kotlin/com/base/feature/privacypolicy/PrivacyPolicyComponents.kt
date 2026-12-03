@@ -148,4 +148,3 @@ private fun PrivacyPolicyPillarCardPreview() {
       iconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
   )
 }
-
