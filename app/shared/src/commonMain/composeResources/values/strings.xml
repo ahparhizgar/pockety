@@ -210,10 +210,6 @@
     <string name="privacy_policy_pillar_sms_data_desc">SMS reading and bank notification parsing run entirely on your device. Message contents, phone numbers, and bank details never reach any remote server.</string>
     <string name="privacy_policy_pillar_telemetry_title">Anonymous usage data only</string>
     <string name="privacy_policy_pillar_telemetry_desc">We only send and store anonymous aggregated usage metrics (such as crash diagnostics and performance stats) solely to improve stability and UX.</string>
-    <string name="privacy_policy_takeaways_title">Key Takeaways</string>
-    <string name="privacy_policy_takeaway_personal_data">Zero personal account or identity collection</string>
-    <string name="privacy_policy_takeaway_sms_data">SMS parsing is 100% on-device</string>
-    <string name="privacy_policy_takeaway_telemetry">Telemetry is strictly anonymous and opt-in</string>
     <string name="privacy_policy_version_footer">Privacy Policy • Updated Nov 2026</string>
     <string name="settings_version_format">Pockety v%1$s</string>
     <string name="analytics_cash_flow_subtitle">Monthly Cash Flow</string>

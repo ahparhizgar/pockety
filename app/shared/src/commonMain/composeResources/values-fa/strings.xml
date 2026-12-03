@@ -141,10 +141,6 @@
     <string name="privacy_policy_pillar_sms_data_desc">خواندن و بررسی پیامک‌های بانکی روی دستگاهت انجام می‌شه. متن پیامک، شماره‌ها و جزئیات بانکی به هیچ سروری فرستاده نمی‌شن.</string>
     <string name="privacy_policy_pillar_telemetry_title">فقط آمار استفاده ناشناس</string>
     <string name="privacy_policy_pillar_telemetry_desc">فقط آمار ناشناس و تجمیعی مثل گزارش خرابی و عملکرد رو برای بهترشدن برنامه ارسال و نگهداری می‌کنیم.</string>
-    <string name="privacy_policy_takeaways_title">نکات کلیدی</string>
-    <string name="privacy_policy_takeaway_personal_data">عدم جمع‌آوری هرگونه حساب شخصی یا هویت</string>
-    <string name="privacy_policy_takeaway_sms_data">تحلیل پیامک ۱۰۰٪ روی دستگاه انجام می‌شود</string>
-    <string name="privacy_policy_takeaway_telemetry">تله‌متری کاملاً ناشناس و اختیاری است</string>
     <string name="privacy_policy_version_footer">سیاست حریم خصوصی • به‌روزشده در آبان ۱۴۰۵</string>
     <string name="settings_version_format">جیبک نسخه %1$s</string>
     <string name="monthly_outflow_label">خرج این ماه</string>

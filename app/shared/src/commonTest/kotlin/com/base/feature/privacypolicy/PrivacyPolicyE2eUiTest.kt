@@ -22,7 +22,7 @@ class PrivacyPolicyE2eUiTest {
     onNode(hasTestTag("privacy-policy-pillar-personal-data")).waitForExistence().assertExists()
     onNode(hasTestTag("privacy-policy-pillar-sms-data")).waitForExistence().assertExists()
     onNode(hasTestTag("privacy-policy-pillar-telemetry")).waitForExistence().assertExists()
-    onNode(hasTestTag("privacy-policy-summary-card")).waitForExistence().assertExists()
+    onNode(hasTestTag("privacy-policy-summary-card")).assertDoesNotExist()
     onNode(hasTestTag("privacy-policy-version-footer")).waitForExistence().assertExists()
   }
 

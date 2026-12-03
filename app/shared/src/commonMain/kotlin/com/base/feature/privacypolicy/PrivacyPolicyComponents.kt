@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,10 +29,6 @@ import org.jetbrains.compose.resources.stringResource
 import pockety.app.shared.generated.resources.Res
 import pockety.app.shared.generated.resources.privacy_policy_hero_subtitle
 import pockety.app.shared.generated.resources.privacy_policy_hero_title
-import pockety.app.shared.generated.resources.privacy_policy_takeaway_personal_data
-import pockety.app.shared.generated.resources.privacy_policy_takeaway_sms_data
-import pockety.app.shared.generated.resources.privacy_policy_takeaway_telemetry
-import pockety.app.shared.generated.resources.privacy_policy_takeaways_title
 
 @Composable
 fun PrivacyHeroCard(
@@ -135,55 +130,6 @@ fun PrivacyPolicyPillarCard(
   }
 }
 
-@Composable
-fun PrivacyDataSummaryCard(
-    modifier: Modifier = Modifier,
-) {
-  Surface(
-      shape = RoundedCornerShape(20.dp),
-      color = MaterialTheme.colorScheme.surfaceContainerLow,
-      modifier = modifier.fillMaxWidth(),
-  ) {
-    Column(
-        modifier = Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      Text(
-          text = stringResource(Res.string.privacy_policy_takeaways_title),
-          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-          color = MaterialTheme.colorScheme.onSurface,
-      )
-      PrivacyBulletPoint(text = stringResource(Res.string.privacy_policy_takeaway_personal_data))
-      PrivacyBulletPoint(text = stringResource(Res.string.privacy_policy_takeaway_sms_data))
-      PrivacyBulletPoint(text = stringResource(Res.string.privacy_policy_takeaway_telemetry))
-    }
-  }
-}
-
-@Composable
-fun PrivacyBulletPoint(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-  Row(
-      modifier = modifier.fillMaxWidth(),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
-  ) {
-    Icon(
-        imageVector = Icons.Default.CheckCircle,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.size(18.dp),
-    )
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-  }
-}
-
 @ComponentPreviews
 @Composable
 private fun PrivacyHeroCardPreview() {
@@ -203,8 +149,3 @@ private fun PrivacyPolicyPillarCardPreview() {
   )
 }
 
-@ComponentPreviews
-@Composable
-private fun PrivacyDataSummaryCardPreview() {
-  PrivacyDataSummaryCard()
-}

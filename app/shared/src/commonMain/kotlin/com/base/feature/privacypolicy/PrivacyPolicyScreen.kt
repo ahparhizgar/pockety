@@ -75,8 +75,6 @@ fun PrivacyPolicyScreen(
 
           PrivacyPolicyCommitmentsSection()
 
-          PrivacyDataSummaryCard(modifier = Modifier.testTag("privacy-policy-summary-card"))
-
           SettingsVersionBadge(
               version = stringResource(Res.string.privacy_policy_version_footer),
               modifier = Modifier.testTag("privacy-policy-version-footer"),
