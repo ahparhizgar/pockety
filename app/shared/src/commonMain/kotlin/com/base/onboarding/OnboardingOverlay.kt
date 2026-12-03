@@ -153,31 +153,29 @@ fun OnboardingOverlay(
   var overlayCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
   val coachMark by manager.coachMark.collectAsState()
   val current = coachMark ?: return
-  val target =
-      when (current) {
-        is CoachMark.Initial -> current.step.target
-        is CoachMark.Secondary -> current.tutorial.target
-      }
-  val targetCoordinates = manager.targetCoordinates[target] ?: return
   OnboardingOverlayContent(
+      manager = manager,
       coachMark = current,
-      targetCoordinates = targetCoordinates,
       overlayCoordinates = overlayCoordinates,
       onOverlayCoordinates = { coordinates -> overlayCoordinates = coordinates },
-      onAction = manager::onCoachMarkAction,
       modifier = modifier,
   )
 }
 
 @Composable
 private fun OnboardingOverlayContent(
+    manager: OnboardingManager,
     coachMark: CoachMark,
-    targetCoordinates: LayoutCoordinates,
     overlayCoordinates: LayoutCoordinates?,
     onOverlayCoordinates: (LayoutCoordinates) -> Unit,
-    onAction: (CoachMarkAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+  val target =
+      when (coachMark) {
+        is CoachMark.Initial -> coachMark.step.target
+        is CoachMark.Secondary -> coachMark.tutorial.target
+      }
+  val targetCoordinates = manager.targetCoordinates[target] ?: return
   val density = LocalDensity.current
   val holeCornerRadius = with(density) { 16.dp.toPx() }
   BoxWithConstraints(
@@ -197,39 +195,66 @@ private fun OnboardingOverlayContent(
         screenHeightPx = with(density) { maxHeight.toPx() },
         density = density,
     )
-    var cardSize by remember { mutableStateOf(IntSize.Zero) }
-    val placement =
-        coachMarkPlacement(
-            hole = hole,
-            cardSize = cardSize,
-            screenWidthPx = with(density) { maxWidth.toPx() },
-            screenHeightPx = with(density) { maxHeight.toPx() },
-            spacing =
-                CoachMarkSpacing(
-                    gapPx = with(density) { 14.dp.toPx() },
-                    marginPx = with(density) { 16.dp.toPx() },
-                    caretMarginPx = with(density) { 28.dp.toPx() },
-                    caretHalfWidthPx = with(density) { 9.dp.toPx() },
-                    caretHeightPx = with(density) { 10.dp.toPx() },
-                ),
-        )
-    placement.caret?.let { caret ->
-      CoachMarkCaretCanvas(
-          caret = caret,
-          color = MaterialTheme.colorScheme.surfaceContainerHigh,
-      )
-    }
-    CoachMarkCard(
+    CoachMarkBlock(
         coachMark = coachMark,
-        onDismiss = { onAction(CoachMarkAction.DISMISS) },
-        onConfirm = { onAction(CoachMarkAction.CONFIRM) },
-        modifier =
-            Modifier.offset {
-                  IntOffset(placement.cardX.roundToInt(), placement.cardY.roundToInt())
-                }
-                .onSizeChanged { cardSize = it },
+        geometry =
+            CoachMarkGeometry(
+                hole = hole,
+                screenWidthPx = with(density) { maxWidth.toPx() },
+                screenHeightPx = with(density) { maxHeight.toPx() },
+                density = density,
+            ),
+        onAction = manager::onCoachMarkAction,
     )
   }
+}
+
+/** Screen geometry (in px) the coach mark card is placed against. */
+private data class CoachMarkGeometry(
+    val hole: Rect,
+    val screenWidthPx: Float,
+    val screenHeightPx: Float,
+    val density: Density,
+)
+
+@Composable
+private fun CoachMarkBlock(
+    coachMark: CoachMark,
+    geometry: CoachMarkGeometry,
+    onAction: (CoachMarkAction) -> Unit,
+) {
+  var cardSize by remember { mutableStateOf(IntSize.Zero) }
+  val placement =
+      coachMarkPlacement(
+          hole = geometry.hole,
+          cardSize = cardSize,
+          screenWidthPx = geometry.screenWidthPx,
+          screenHeightPx = geometry.screenHeightPx,
+          spacing =
+              CoachMarkSpacing(
+                  gapPx = with(geometry.density) { 14.dp.toPx() },
+                  marginPx = with(geometry.density) { 16.dp.toPx() },
+                  caretMarginPx = with(geometry.density) { 28.dp.toPx() },
+                  caretHalfWidthPx = with(geometry.density) { 9.dp.toPx() },
+                  caretHeightPx = with(geometry.density) { 10.dp.toPx() },
+              ),
+      )
+  placement.caret?.let { caret ->
+    CoachMarkCaretCanvas(
+        caret = caret,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
+  }
+  CoachMarkCard(
+      coachMark = coachMark,
+      onDismiss = { onAction(CoachMarkAction.DISMISS) },
+      onConfirm = { onAction(CoachMarkAction.CONFIRM) },
+      modifier =
+          Modifier.offset {
+                IntOffset(placement.cardX.roundToInt(), placement.cardY.roundToInt())
+              }
+              .onSizeChanged { cardSize = it },
+  )
 }
 
 /** The target's rect in the overlay's own coordinate space, padded into the spotlight hole. */
