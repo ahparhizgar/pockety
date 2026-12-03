@@ -16,6 +16,7 @@ import com.base.onboarding.SecondaryTutorial
 import com.base.onboarding.TutorialState
 import com.base.permission.FakePermissionController
 import com.base.testValue
+import com.base.util.MainDispatcherExtension
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.core.test.testCoroutineScheduler
 import io.kotest.matchers.shouldBe
@@ -25,6 +26,8 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 
 class OnboardingManagerTest : BehaviorSpec() {
   init {
+    extensions(MainDispatcherExtension())
+
     Given("a brand-new user without SMS permission or expenses") {
       val settings by testValue { FakeUserSettingsRepository() }
       val manager by testValue {
