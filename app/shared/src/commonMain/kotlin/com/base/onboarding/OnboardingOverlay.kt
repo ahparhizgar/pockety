@@ -134,15 +134,15 @@ private const val HOLE_PADDING_PX = 8f
 
 /** Stroke widths and alphas of the halo layers drawn around the spotlight, widest first. */
 @Suppress("MagicNumber")
-private val GLOW_STROKES = listOf(18f to 0.05f, 13f to 0.09f, 9f to 0.16f, 5f to 0.28f, 2.5f to 0.55f)
+private val GLOW_STROKES =
+    listOf(18f to 0.05f, 13f to 0.09f, 9f to 0.16f, 5f to 0.28f, 2.5f to 0.55f)
 
 /**
  * Full-screen onboarding overlay: dims everything except the current step's target (which stays
  * fully interactive — touches inside the spotlight pass through to the real UI), blocks touches
- * elsewhere, and anchors the coach mark card above or below the target depending on free space.
- * The spotlight is computed in the overlay's own coordinate space, so it always matches the real
- * target exactly. Renders nothing when there is no active coach mark or its target is not on
- * screen.
+ * elsewhere, and anchors the coach mark card above or below the target depending on free space. The
+ * spotlight is computed in the overlay's own coordinate space, so it always matches the real target
+ * exactly. Renders nothing when there is no active coach mark or its target is not on screen.
  */
 @Composable
 fun OnboardingOverlay(
@@ -172,8 +172,7 @@ fun OnboardingOverlay(
     val overlay = overlayCoordinates ?: return@BoxWithConstraints
     val targetRect =
         runCatching { overlay.localBoundingBoxOf(targetCoordinates, clipBounds = false) }
-            .getOrNull()
-            ?: return@BoxWithConstraints
+            .getOrNull() ?: return@BoxWithConstraints
     if (targetRect.width <= 0f || targetRect.height <= 0f) {
       return@BoxWithConstraints
     }
@@ -278,10 +277,10 @@ data class CoachMarkCaret(
 )
 
 /**
- * The coach mark card: a short title and description, a small pointer triangle toward the target,
- * a close (✕) icon in the top corner that dismisses the tutorial, and a Got it button on the
- * final step and for secondary tutorials. There is intentionally no Next button: interactive
- * steps advance through the user's real actions.
+ * The coach mark card: a short title and description, a small pointer triangle toward the target, a
+ * close (✕) icon in the top corner that dismisses the tutorial, and a Got it button on the final
+ * step and for secondary tutorials. There is intentionally no Next button: interactive steps
+ * advance through the user's real actions.
  */
 @Composable
 fun CoachMarkCard(
