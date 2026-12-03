@@ -5,6 +5,7 @@
     <string name="notification_expense_title">یه خرج جدید پیدا شد</string>
     <string name="notification_expense_body">مبلغ %1$,d ریال از %2$s. برای ثبت خرج بزن روش.</string>
     <string name="notification_action_deny">رد کردن</string>
+    <string name="notification_action_register">ثبت</string>
     <string name="new_expense">ثبت خرج</string>
     <string name="new_expense_widget_description">هزینه‌ات رو توی جیبک ثبت کن</string>
 </resources>

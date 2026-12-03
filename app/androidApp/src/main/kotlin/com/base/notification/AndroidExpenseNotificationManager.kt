@@ -75,6 +75,7 @@ class AndroidExpenseNotificationManager(
 
     val title = context.getString(R.string.notification_expense_title)
     val body = context.getString(R.string.notification_expense_body, amount, sender)
+    val registerActionText = context.getString(R.string.notification_action_register)
     val denyActionText = context.getString(R.string.notification_action_deny)
 
     return NotificationCompat.Builder(context, CHANNEL_ID)
@@ -87,6 +88,7 @@ class AndroidExpenseNotificationManager(
         .setVibrate(null)
         .setAutoCancel(true)
         .setContentIntent(contentPendingIntent)
+        .addAction(0, registerActionText, contentPendingIntent)
         .addAction(0, denyActionText, denyPendingIntent)
   }
 
