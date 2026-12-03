@@ -24,7 +24,7 @@ import kotlinx.coroutines.runBlocking
 class InboxE2eUiTest {
 
   @Test
-  fun testSelectCandidateExpenseAndSaveReturnsToHome() = runComposeUiTest {
+  fun testSelectCandidateExpenseAndSaveReturnsToInbox() = runComposeUiTest {
     val context = TestCContext()
     context.fakePermissionController.setSmsPermissionGranted(true)
 
@@ -61,8 +61,9 @@ class InboxE2eUiTest {
     onNode(isFocused()).performTextInput("Groceries")
     onNode(isRoot()).performKeyInput { pressKey(Key.Enter) }
 
-    // Navigates back to Home screen
-    onNode(hasTestTag("main-home-screen")).waitForExistence().assertExists()
+    // Navigates back to Inbox screen
+    onNode(hasTestTag("inbox-screen")).waitForExistence().assertExists()
+    onNode(hasTestTag("candidate-open-button")).assertDoesNotExist()
   }
 
   @Test
