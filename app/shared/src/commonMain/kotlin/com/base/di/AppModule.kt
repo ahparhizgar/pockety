@@ -19,6 +19,10 @@ import com.base.ktor.createHttpClient
 import com.base.navigation.DefaultNavigationActionBus
 import com.base.navigation.NavigationActionBus
 import com.base.sms.DataStoreSmsImportHistory
+import com.base.onboarding.DefaultOnboardingManager
+import com.base.onboarding.NoOpOnboardingAnalytics
+import com.base.onboarding.OnboardingAnalytics
+import com.base.onboarding.OnboardingManager
 import com.base.sms.DefaultSmsRemoteConfigStore
 import com.base.sms.InitialSmsImport
 import com.base.sms.KtorSmsRemoteConfigFetcher
@@ -44,6 +48,8 @@ fun othersModule() = module {
   singleOf(::DataStoreSmsImportHistory).bind<SmsImportHistory>()
   singleOf(::KtorSmsRemoteConfigFetcher).bind<SmsRemoteConfigFetcher>()
   singleOf(::DefaultSmsRemoteConfigStore).bind<SmsRemoteConfigStore>()
+  singleOf(::NoOpOnboardingAnalytics).bind<OnboardingAnalytics>()
+  singleOf(::DefaultOnboardingManager).bind<OnboardingManager>()
   singleOf(::DataStoreTokenStorage).bind<TokenStorage>()
   singleOf(::DataStoreUserSettingsRepository).bind<UserSettingsRepository>()
   single { CoroutineScope(SupervisorJob() + get<CoroutineDispatcher>(named("default"))) }
