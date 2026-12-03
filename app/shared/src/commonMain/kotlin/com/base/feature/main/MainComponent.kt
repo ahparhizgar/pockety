@@ -12,6 +12,7 @@ import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.update
 import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.arkivanov.essenty.backhandler.BackHandler
+import com.arkivanov.essenty.lifecycle.doOnCreate
 import com.base.Fake
 import com.base.component.CContext
 import com.base.component.componentScope
@@ -20,6 +21,8 @@ import com.base.feature.analytics.AnalyticsComponent
 import com.base.feature.analytics.AnalyticsComponentFactory
 import com.base.feature.analytics.FakeAnalyticsComponent
 import com.base.feature.home.FakeHomeComponent
+import com.base.onboarding.OnboardingManager
+import com.base.onboarding.OnboardingSurface
 import com.base.feature.home.HomeComponent
 import com.base.feature.home.HomeComponentFactory
 import com.base.feature.pocket.FakePocketsComponent
@@ -91,6 +94,7 @@ class DefaultMainComponent(
     private val analyticsComponentFactory: AnalyticsComponentFactory,
     private val settingsComponentFactory: SettingsComponentFactory,
     private val candidateExpenseRepository: CandidateExpenseRepository,
+    private val onboardingManager: OnboardingManager,
 ) : MainComponent, CContext by cContext {
   private val scope = componentScope()
   private val mainNavigation = StackNavigation<MainChildConfig>()
@@ -104,6 +108,19 @@ class DefaultMainComponent(
         .observePendingCandidates()
         .onEach { candidates -> _state.update { it.copy(inboxBadgeCount = candidates.size) } }
         .launchIn(scope)
+    lifecycle.doOnCreate {
+      stack.subscribe { childStack ->
+        onboardingManager.onMainSurfaceChanged(
+            when (childStack.active.configuration) {
+              MainChildConfig.Home -> OnboardingSurface.MAIN_HOME
+              MainChildConfig.Inbox -> OnboardingSurface.INBOX
+              MainChildConfig.Pockets -> OnboardingSurface.MAIN_POCKETS
+              MainChildConfig.Analytics -> OnboardingSurface.MAIN_ANALYTICS
+              MainChildConfig.Settings -> OnboardingSurface.MAIN_OTHER
+            },
+        )
+      }
+    }
   }
 
   override fun onBack() {
@@ -228,6 +245,7 @@ class DefaultMainComponentFactory(
     private val analyticsComponentFactory: AnalyticsComponentFactory,
     private val settingsComponentFactory: SettingsComponentFactory,
     private val candidateExpenseRepository: CandidateExpenseRepository,
+    private val onboardingManager: OnboardingManager,
 ) : MainComponentFactory {
   override fun create(cContext: CContext): MainComponent =
       DefaultMainComponent(
@@ -238,6 +256,7 @@ class DefaultMainComponentFactory(
           analyticsComponentFactory = analyticsComponentFactory,
           settingsComponentFactory = settingsComponentFactory,
           candidateExpenseRepository = candidateExpenseRepository,
+          onboardingManager = onboardingManager,
       )
 }
 

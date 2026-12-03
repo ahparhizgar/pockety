@@ -33,6 +33,8 @@ import com.base.feature.settings.UserSettingsRepository
 import com.base.feature.sms.inbox.InboxComponentFactory
 import com.base.navigation.NavigationAction
 import com.base.navigation.NavigationActionBus
+import com.base.onboarding.FakeOnboardingManager
+import com.base.onboarding.OnboardingManager
 import com.base.sms.SmsRemoteConfigStore
 import com.base.usermessage.MessageHolder
 import kotlin.reflect.KClass
@@ -51,6 +53,7 @@ interface RootComponent {
   val windowSizeHolder: WindowSizeHolder
   val currency: Value<CurrencyType>
   val appLanguage: Value<AppLanguage>
+  val onboardingManager: OnboardingManager
 
   fun onBack()
 }
@@ -75,6 +78,9 @@ class DefaultRootComponent(
   override val currency: Value<CurrencyType> = _currency
   private val _appLanguage = MutableValue(initialLanguage)
   override val appLanguage: Value<AppLanguage> = _appLanguage
+  override val onboardingManager: OnboardingManager by lazy {
+    componentProvider.provide(OnboardingManager::class)
+  }
 
   override fun onBack() {
     rootNavigation.pop()
@@ -84,6 +90,8 @@ class DefaultRootComponent(
     @Suppress("UNCHECKED_CAST")
     cContext.navigation = rootNavigation
     messageShower = messageHolder
+
+    onboardingManager.start()
 
     scope.launch { rootNavigation.replaceAll(RootFlowDestination.Main) }
 
@@ -233,8 +241,14 @@ class DefaultRootComponent(
                   .create(
                       cContext = cContext,
                       config = config,
-                      onCompleted = { rootNavigation.pop() },
-                      onCancelled = { rootNavigation.pop() },
+                      onCompleted = {
+                        onboardingManager.onAddExpenseFlowCompleted()
+                        rootNavigation.pop()
+                      },
+                      onCancelled = {
+                        onboardingManager.onAddExpenseFlowCancelled()
+                        rootNavigation.pop()
+                      },
                   )
           )
       is RootFlowDestination.PocketSettingsFlow ->
@@ -298,6 +312,7 @@ class FakeRootComponent(
   override val windowSizeHolder: WindowSizeHolder = WindowSizeHolder()
   override val currency: Value<CurrencyType> = MutableValue(CurrencyType.TOMANS)
   override val appLanguage: Value<AppLanguage> = MutableValue(initialLanguage)
+  override val onboardingManager: OnboardingManager = FakeOnboardingManager()
 
   override fun onBack() {}
 

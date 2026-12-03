@@ -10,6 +10,8 @@ import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.arkivanov.essenty.backhandler.BackHandler
+import com.arkivanov.essenty.lifecycle.doOnCreate
+import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.base.Fake
 import com.base.component.CContext
 import com.base.feature.category.add.AddCategoryComponent
@@ -22,6 +24,8 @@ import com.base.feature.expense.add.FakeAddExpenseComponent
 import com.base.feature.pocket.selection.SelectPocketComponent
 import com.base.feature.pocket.selection.SelectPocketComponentFactory
 import com.base.feature.root.RootFlowDestination
+import com.base.onboarding.OnboardingManager
+import com.base.onboarding.OnboardingSurface
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -82,12 +86,18 @@ data class AddExpenseFlowChildFactories(
 class DefaultAddExpenseFlowComponent(
     cContext: CContext,
     private val factories: AddExpenseFlowChildFactories,
+    private val onboardingManager: OnboardingManager,
     private val config: RootFlowDestination.AddExpenseFlow = RootFlowDestination.AddExpenseFlow(),
     private val onCompleted: () -> Unit,
     private val onCancelled: () -> Unit,
 ) : AddExpenseFlowComponent, CContext by cContext {
   private val flowNavigation = StackNavigation<AddExpenseFlowChildConfig>()
   override val backHandler: BackHandler = cContext.backHandler
+
+  init {
+    lifecycle.doOnCreate { onboardingManager.pushOverlaySurface(OnboardingSurface.ADD_EXPENSE) }
+    lifecycle.doOnDestroy { onboardingManager.popOverlaySurface(OnboardingSurface.ADD_EXPENSE) }
+  }
 
   override fun onBack() {
     flowNavigation.pop()
@@ -211,6 +221,7 @@ class DefaultAddExpenseFlowComponentFactory(
     private val categorySelectionComponentFactory: CategorySelectionComponentFactory,
     private val addCategoryComponentFactory: AddCategoryComponentFactory,
     private val selectPocketComponentFactory: SelectPocketComponentFactory,
+    private val onboardingManager: OnboardingManager,
 ) : AddExpenseFlowComponentFactory {
   override fun create(
       cContext: CContext,
@@ -227,6 +238,7 @@ class DefaultAddExpenseFlowComponentFactory(
                   addCategoryComponentFactory = addCategoryComponentFactory,
                   selectPocketComponentFactory = selectPocketComponentFactory,
               ),
+          onboardingManager = onboardingManager,
           config = config,
           onCompleted = onCompleted,
           onCancelled = onCancelled,

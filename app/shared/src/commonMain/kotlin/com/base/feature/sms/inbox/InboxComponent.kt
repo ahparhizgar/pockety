@@ -11,6 +11,10 @@ import com.base.db.CandidateExpenseRepository
 import com.base.db.CandidateExpenseStatus
 import com.base.db.FakeCandidateExpenseEntityFactory
 import com.base.notification.ExpenseNotificationManager
+import com.base.onboarding.OnboardingManager
+import com.base.onboarding.OnboardingSurface
+import com.arkivanov.essenty.lifecycle.doOnCreate
+import com.arkivanov.essenty.lifecycle.doOnDestroy
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -43,6 +47,7 @@ class DefaultInboxComponent(
     cContext: CContext,
     private val candidateExpenseRepository: CandidateExpenseRepository,
     private val expenseNotificationManager: ExpenseNotificationManager,
+    private val onboardingManager: OnboardingManager,
     private val onSelectCandidate: (CandidateExpenseEntity) -> Unit,
     private val onBack: () -> Unit,
 ) : InboxComponent, CContext by cContext {
@@ -51,6 +56,8 @@ class DefaultInboxComponent(
   override val state: Value<InboxState> = _state
 
   init {
+    lifecycle.doOnCreate { onboardingManager.pushOverlaySurface(OnboardingSurface.INBOX) }
+    lifecycle.doOnDestroy { onboardingManager.popOverlaySurface(OnboardingSurface.INBOX) }
     observeCandidates()
   }
 
@@ -84,6 +91,7 @@ class DefaultInboxComponent(
 class DefaultInboxComponentFactory(
     private val candidateExpenseRepository: CandidateExpenseRepository,
     private val expenseNotificationManager: ExpenseNotificationManager,
+    private val onboardingManager: OnboardingManager,
 ) : InboxComponentFactory {
   override fun create(
       cContext: CContext,
@@ -94,6 +102,7 @@ class DefaultInboxComponentFactory(
           cContext = cContext,
           candidateExpenseRepository = candidateExpenseRepository,
           expenseNotificationManager = expenseNotificationManager,
+          onboardingManager = onboardingManager,
           onSelectCandidate = onSelectCandidate,
           onBack = onBack,
       )

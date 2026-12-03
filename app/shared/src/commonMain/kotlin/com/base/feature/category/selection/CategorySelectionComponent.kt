@@ -9,6 +9,10 @@ import com.base.component.componentScope
 import com.base.db.CategoryEntity
 import com.base.db.CategoryRepository
 import com.base.db.FakeCategoryFactory
+import com.base.onboarding.OnboardingManager
+import com.base.onboarding.OnboardingSurface
+import com.arkivanov.essenty.lifecycle.doOnCreate
+import com.arkivanov.essenty.lifecycle.doOnDestroy
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
@@ -47,6 +51,7 @@ interface CategorySelectionComponentFactory {
 class DefaultCategorySelectionComponent(
     cContext: CContext,
     private val categoryRepository: CategoryRepository,
+    private val onboardingManager: OnboardingManager,
     private val initialSelectedCategoryId: Long? = null,
     private val onCategorySelectedCallback: (CategoryEntity?) -> Unit,
     private val onCreateCategoryClicked: () -> Unit,
@@ -58,6 +63,12 @@ class DefaultCategorySelectionComponent(
   override val state: Value<CategorySelectionState> = _state
 
   init {
+    lifecycle.doOnCreate {
+      onboardingManager.pushOverlaySurface(OnboardingSurface.CATEGORY_SELECTION)
+    }
+    lifecycle.doOnDestroy {
+      onboardingManager.popOverlaySurface(OnboardingSurface.CATEGORY_SELECTION)
+    }
     observeCategories()
   }
 
@@ -114,6 +125,7 @@ class DefaultCategorySelectionComponent(
 
 class DefaultCategorySelectionComponentFactory(
     private val categoryRepository: CategoryRepository,
+    private val onboardingManager: OnboardingManager,
 ) : CategorySelectionComponentFactory {
   override fun create(
       cContext: CContext,
@@ -125,6 +137,7 @@ class DefaultCategorySelectionComponentFactory(
       DefaultCategorySelectionComponent(
           cContext = cContext,
           categoryRepository = categoryRepository,
+          onboardingManager = onboardingManager,
           initialSelectedCategoryId = initialSelectedCategoryId,
           onCategorySelectedCallback = onCategorySelected,
           onCreateCategoryClicked = onCreateCategoryClicked,

@@ -13,6 +13,7 @@ import com.base.db.CategoryRepository
 import com.base.db.ExpenseEntity
 import com.base.db.ExpenseRepository
 import com.base.db.PocketItemModel
+import com.base.onboarding.OnboardingManager
 import com.base.db.PocketRepository
 import com.base.notification.ExpenseNotificationManager
 import com.base.usermessage.UiString
@@ -90,6 +91,7 @@ class DefaultAddExpenseComponent(
     private val expenseNotificationManager: ExpenseNotificationManager,
     private val pocketRepository: PocketRepository,
     private val categoryRepository: CategoryRepository,
+    private val onboardingManager: OnboardingManager,
     private val config: AddExpenseComponent.Config = AddExpenseComponent.Config(),
     private val onSelectCategory: () -> Unit,
     private val onSelectPocket: () -> Unit,
@@ -109,6 +111,9 @@ class DefaultAddExpenseComponent(
   private var availablePockets: List<PocketItemModel> = emptyList()
 
   init {
+    if (config.candidateExpenseId != null) {
+      onboardingManager.onAddExpensePrefilled()
+    }
     pocketRepository
         .observePockets()
         .onEach { pockets ->
@@ -165,6 +170,8 @@ class DefaultAddExpenseComponent(
           amountError = null,
       )
     }
+    val amountNumber = amount.trim().replace(",", "").toLongOrNull()
+    onboardingManager.onAmountValidityChanged(amountNumber != null && amountNumber > 0)
   }
 
   override fun onDescriptionChanged(description: String) {
@@ -196,6 +203,7 @@ class DefaultAddExpenseComponent(
   }
 
   override fun onSelectCategoryClicked() {
+    onboardingManager.onCategorySelectorOpened()
     onSelectCategory.invoke()
   }
 
@@ -300,6 +308,7 @@ class DefaultAddExpenseComponentFactory(
     private val expenseNotificationManager: ExpenseNotificationManager,
     private val pocketRepository: PocketRepository,
     private val categoryRepository: CategoryRepository,
+    private val onboardingManager: OnboardingManager,
 ) : AddExpenseComponentFactory {
   @Suppress("LongParameterList")
   override fun create(
@@ -317,6 +326,7 @@ class DefaultAddExpenseComponentFactory(
           expenseNotificationManager = expenseNotificationManager,
           pocketRepository = pocketRepository,
           categoryRepository = categoryRepository,
+          onboardingManager = onboardingManager,
           config = config,
           onSelectCategory = onSelectCategory,
           onSelectPocket = onSelectPocket,
