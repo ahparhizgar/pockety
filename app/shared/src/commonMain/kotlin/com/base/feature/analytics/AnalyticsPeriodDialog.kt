@@ -1,11 +1,13 @@
 package com.base.feature.analytics
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -155,24 +157,41 @@ private fun PeriodOptionsColumn(
         onClick = { onModeChange(AnalyticsPeriodMode.YEARLY) },
         testTag = "period-option-YEARLY",
     )
-    PeriodOptionItem(
-        title =
-            periodDialogText(
-                Res.string.analytics_period_recent_days,
-                Res.string.analytics_period_recent_days_fa,
-            ),
-        selected = mode == AnalyticsPeriodMode.LAST_DAYS,
-        onClick = { onModeChange(AnalyticsPeriodMode.LAST_DAYS) },
-        testTag = "period-option-LAST_DAYS",
-    )
-    PeriodDaysField(
-        daysText = daysText,
-        onDaysChange = { input ->
-          onDaysChange(input.filter { it.isDigit() }.take(MAX_DAYS_DIGITS))
-          onModeChange(AnalyticsPeriodMode.LAST_DAYS)
-        },
-        onDone = onDone,
-    )
+    Column(
+        modifier =
+            Modifier.fillMaxWidth()
+                .border(
+                    width = 1.dp,
+                    color =
+                        if (mode == AnalyticsPeriodMode.LAST_DAYS) {
+                          MaterialTheme.colorScheme.primary
+                        } else {
+                          MaterialTheme.colorScheme.outlineVariant
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                )
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      PeriodOptionItem(
+          title =
+              periodDialogText(
+                  Res.string.analytics_period_recent_days,
+                  Res.string.analytics_period_recent_days_fa,
+              ),
+          selected = mode == AnalyticsPeriodMode.LAST_DAYS,
+          onClick = { onModeChange(AnalyticsPeriodMode.LAST_DAYS) },
+          testTag = "period-option-LAST_DAYS",
+      )
+      PeriodDaysField(
+          daysText = daysText,
+          onDaysChange = { input ->
+            onDaysChange(input.filter { it.isDigit() }.take(MAX_DAYS_DIGITS))
+            onModeChange(AnalyticsPeriodMode.LAST_DAYS)
+          },
+          onDone = onDone,
+      )
+    }
   }
 }
 
