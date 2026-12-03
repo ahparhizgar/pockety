@@ -270,8 +270,7 @@ class OnboardingManagerTest : BehaviorSpec() {
     Given("a user whose initial onboarding is finished") {
       val settings by testValue {
         FakeUserSettingsRepository(
-            initialOnboardingState =
-                PersistedOnboardingState(status = OnboardingStatus.COMPLETED),
+            initialOnboardingState = PersistedOnboardingState(status = OnboardingStatus.COMPLETED),
         )
       }
       val expenseRepository by testValue {
@@ -335,8 +334,7 @@ class OnboardingManagerTest : BehaviorSpec() {
     Given("a user with enough expenses in a fresh session") {
       val settings by testValue {
         FakeUserSettingsRepository(
-            initialOnboardingState =
-                PersistedOnboardingState(status = OnboardingStatus.COMPLETED),
+            initialOnboardingState = PersistedOnboardingState(status = OnboardingStatus.COMPLETED),
         )
       }
       val manager by testValue {
