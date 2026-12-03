@@ -39,6 +39,7 @@ interface UserSettingsRepository {
   val defaultCategoriesSeeded: Flow<Boolean>
   val analyticsPeriodMode: Flow<AnalyticsPeriodMode>
   val analyticsLastDaysWindow: Flow<Int>
+  val storedVersionCode: Flow<Int>
 
   suspend fun setCalendarType(type: CalendarType)
 
@@ -53,6 +54,8 @@ interface UserSettingsRepository {
   suspend fun setAnalyticsPeriodMode(mode: AnalyticsPeriodMode)
 
   suspend fun setAnalyticsLastDaysWindow(days: Int)
+
+  suspend fun setStoredVersionCode(versionCode: Int)
 }
 
 class DataStoreUserSettingsRepository(
@@ -65,6 +68,7 @@ class DataStoreUserSettingsRepository(
   private val defaultCategoriesSeededKey = booleanPreferencesKey("default_categories_seeded")
   private val analyticsPeriodModeKey = stringPreferencesKey("analytics_period_mode")
   private val analyticsLastDaysWindowKey = intPreferencesKey("analytics_last_days_window")
+  private val storedVersionCodeKey = intPreferencesKey("stored_version_code")
 
   override val calendarType: Flow<CalendarType> =
       dataStore.data.map { preferences ->
@@ -129,6 +133,13 @@ class DataStoreUserSettingsRepository(
   override suspend fun setAnalyticsLastDaysWindow(days: Int) {
     dataStore.edit { preferences -> preferences[analyticsLastDaysWindowKey] = days }
   }
+
+  override val storedVersionCode: Flow<Int> =
+      dataStore.data.map { preferences -> preferences[storedVersionCodeKey] ?: 0 }
+
+  override suspend fun setStoredVersionCode(versionCode: Int) {
+    dataStore.edit { preferences -> preferences[storedVersionCodeKey] = versionCode }
+  }
 }
 
 @Suppress("LongParameterList")
@@ -140,6 +151,7 @@ class FakeUserSettingsRepository(
     initialDefaultCategoriesSeeded: Boolean = false,
     initialAnalyticsPeriodMode: AnalyticsPeriodMode = AnalyticsPeriodMode.MONTHLY,
     initialAnalyticsLastDaysWindow: Int = DEFAULT_ANALYTICS_LAST_DAYS_WINDOW,
+    initialStoredVersionCode: Int = 0,
 ) : UserSettingsRepository {
   private val _calendarType = MutableStateFlow(initialCalendarType)
   override val calendarType: Flow<CalendarType> = _calendarType
@@ -161,6 +173,9 @@ class FakeUserSettingsRepository(
 
   private val _analyticsLastDaysWindow = MutableStateFlow(initialAnalyticsLastDaysWindow)
   override val analyticsLastDaysWindow: Flow<Int> = _analyticsLastDaysWindow
+
+  private val _storedVersionCode = MutableStateFlow(initialStoredVersionCode)
+  override val storedVersionCode: Flow<Int> = _storedVersionCode
 
   override suspend fun setCalendarType(type: CalendarType) {
     _calendarType.value = type
@@ -188,5 +203,9 @@ class FakeUserSettingsRepository(
 
   override suspend fun setAnalyticsLastDaysWindow(days: Int) {
     _analyticsLastDaysWindow.value = days
+  }
+
+  override suspend fun setStoredVersionCode(versionCode: Int) {
+    _storedVersionCode.value = versionCode
   }
 }

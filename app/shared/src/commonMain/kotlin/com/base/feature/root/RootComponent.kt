@@ -13,6 +13,7 @@ import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.arkivanov.essenty.backhandler.BackHandler
+import com.base.AppVersionProvider
 import com.base.component.CContext
 import com.base.component.WindowSizeHolder
 import com.base.component.componentScope
@@ -109,6 +110,12 @@ class DefaultRootComponent(
 
     scope.launch {
       componentProvider.provide(SmsRemoteConfigStore::class).refreshIfDue(Clock.System.now())
+    }
+
+    scope.launch {
+      val versionCode =
+          componentProvider.provide(AppVersionProvider::class).currentVersionCode()
+      componentProvider.provide(UserSettingsRepository::class).setStoredVersionCode(versionCode)
     }
 
     scope.launch {

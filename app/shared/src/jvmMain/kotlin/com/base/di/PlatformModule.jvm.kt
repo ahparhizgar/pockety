@@ -3,7 +3,9 @@ package com.base.di
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.base.AppVersionProvider
 import com.base.DataDir
+import com.base.JvmAppVersionProvider
 import com.base.db.AppDatabase
 import com.base.db.AppDatabaseBuilderFactory
 import com.base.feature.settings.DefaultLanguageSettingsHandler
@@ -25,6 +27,7 @@ actual fun platformModule(): Module = module {
   single { FakePermissionController() }.bind<PermissionController>()
   single { FakeExpenseNotificationManager() }.bind<ExpenseNotificationManager>()
   single { DefaultLanguageSettingsHandler() }.bind<LanguageSettingsHandler>()
+  single { JvmAppVersionProvider() }.bind<AppVersionProvider>()
 }
 
 class JvmAppDatabaseBuilderFactory : AppDatabaseBuilderFactory {

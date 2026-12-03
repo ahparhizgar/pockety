@@ -3,6 +3,8 @@ package com.base.di
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.base.AppVersionProvider
+import com.base.FakeAppVersionProvider
 import com.base.sms.NoOpSmsInboxReader
 import com.base.sms.SmsInboxReader
 import com.base.DataDir
@@ -26,6 +28,7 @@ actual fun platformModule(): Module = module {
   single { FakePermissionController() }.bind<PermissionController>()
   single { NoOpExpenseNotificationManager() }.bind<ExpenseNotificationManager>()
   single { DefaultLanguageSettingsHandler() }.bind<LanguageSettingsHandler>()
+  single { FakeAppVersionProvider() }.bind<AppVersionProvider>()
 }
 
 class IosAppDatabaseBuilderFactory : AppDatabaseBuilderFactory {

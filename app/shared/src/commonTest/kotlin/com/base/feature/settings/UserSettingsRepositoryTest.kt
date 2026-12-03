@@ -86,6 +86,32 @@ class UserSettingsRepositoryTest {
   }
 
   @Test
+  fun `stored version code defaults to zero`() = runTest {
+    val repository = FakeUserSettingsRepository()
+    repository.storedVersionCode.first() shouldBe 0
+  }
+
+  @Test
+  fun `setting stored version code updates flow`() = runTest {
+    val repository = FakeUserSettingsRepository()
+    repository.setStoredVersionCode(2)
+    repository.storedVersionCode.first() shouldBe 2
+  }
+
+  @Test
+  fun `datastore repository defaults stored version code to zero`() = runTest {
+    val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
+    repository.storedVersionCode.first() shouldBe 0
+  }
+
+  @Test
+  fun `datastore repository keeps the stored version code`() = runTest {
+    val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
+    repository.setStoredVersionCode(3)
+    repository.storedVersionCode.first() shouldBe 3
+  }
+
+  @Test
   fun `datastore repository defaults analytics period mode to monthly`() = runTest {
     val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
     repository.analyticsPeriodMode.first() shouldBe AnalyticsPeriodMode.MONTHLY

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.base.AndroidAppVersionProvider
+import com.base.AppVersionProvider
 import com.base.DataDir
 import com.base.db.AppDatabase
 import com.base.db.AppDatabaseBuilderFactory
@@ -26,6 +28,7 @@ actual fun platformModule(): Module = module {
   single { AndroidAppDatabaseBuilderFactory(androidContext()) }.bind<AppDatabaseBuilderFactory>()
   single { AndroidPermissionController(androidContext()) }.bind<PermissionController>()
   single { DefaultLanguageSettingsHandler() }.bind<LanguageSettingsHandler>()
+  single { AndroidAppVersionProvider(androidContext()) }.bind<AppVersionProvider>()
 }
 
 class AndroidAppDatabaseBuilderFactory(private val context: Context) : AppDatabaseBuilderFactory {
