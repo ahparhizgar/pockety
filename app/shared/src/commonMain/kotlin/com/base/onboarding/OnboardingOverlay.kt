@@ -201,9 +201,8 @@ fun OnboardingOverlay(
 
 /** The target's rect in the overlay's own coordinate space, padded into the spotlight hole. */
 private fun spotlightHole(overlay: LayoutCoordinates, target: LayoutCoordinates): Rect? {
-  val targetRect = runCatching {
-    overlay.localBoundingBoxOf(target, clipBounds = false)
-  }.getOrNull()
+  val result = runCatching { overlay.localBoundingBoxOf(target, clipBounds = false) }
+  val targetRect = result.getOrNull()
   return if (targetRect != null && targetRect.width > 0f && targetRect.height > 0f) {
     targetRect.inflate(HOLE_PADDING_PX)
   } else {
