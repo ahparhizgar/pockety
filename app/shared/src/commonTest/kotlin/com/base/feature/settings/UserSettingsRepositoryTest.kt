@@ -1,6 +1,9 @@
 package com.base.feature.settings
 
 import com.base.calendar.CalendarType
+import com.base.onboarding.OnboardingBranch
+import com.base.onboarding.OnboardingStatus
+import com.base.onboarding.TutorialState
 import com.base.util.FakePreferencesDataStore
 import io.kotest.matchers.shouldBe
 import kotlin.test.Test
@@ -135,6 +138,48 @@ class UserSettingsRepositoryTest {
     val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
     repository.setAppLanguage(AppLanguage.ENGLISH)
     repository.appLanguage.first() shouldBe AppLanguage.ENGLISH
+  }
+
+  @Test
+  fun `onboarding state defaults to not started with no branch`() = runTest {
+    val repository = FakeUserSettingsRepository()
+    repository.initialOnboardingStatus.first() shouldBe OnboardingStatus.NOT_STARTED
+    repository.initialOnboardingBranch.first() shouldBe OnboardingBranch.NONE
+    repository.onboardingValuePending.first() shouldBe false
+    repository.pocketsTutorialState.first() shouldBe TutorialState.NOT_SHOWN
+    repository.analyticsTutorialState.first() shouldBe TutorialState.NOT_SHOWN
+    repository.categoriesTutorialState.first() shouldBe TutorialState.NOT_SHOWN
+  }
+
+  @Test
+  fun `setting onboarding state updates flows`() = runTest {
+    val repository = FakeUserSettingsRepository()
+    repository.setInitialOnboardingStatus(OnboardingStatus.IN_PROGRESS)
+    repository.setInitialOnboardingBranch(OnboardingBranch.MANUAL)
+    repository.setOnboardingValuePending(true)
+    repository.setPocketsTutorialState(TutorialState.COMPLETED)
+    repository.initialOnboardingStatus.first() shouldBe OnboardingStatus.IN_PROGRESS
+    repository.initialOnboardingBranch.first() shouldBe OnboardingBranch.MANUAL
+    repository.onboardingValuePending.first() shouldBe true
+    repository.pocketsTutorialState.first() shouldBe TutorialState.COMPLETED
+  }
+
+  @Test
+  fun `datastore repository defaults onboarding state to not started`() = runTest {
+    val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
+    repository.initialOnboardingStatus.first() shouldBe OnboardingStatus.NOT_STARTED
+    repository.initialOnboardingBranch.first() shouldBe OnboardingBranch.NONE
+    repository.onboardingValuePending.first() shouldBe false
+    repository.analyticsTutorialState.first() shouldBe TutorialState.NOT_SHOWN
+  }
+
+  @Test
+  fun `datastore repository keeps the onboarding state`() = runTest {
+    val repository = DataStoreUserSettingsRepository(FakePreferencesDataStore())
+    repository.setInitialOnboardingStatus(OnboardingStatus.DISMISSED)
+    repository.setCategoriesTutorialState(TutorialState.DISMISSED)
+    repository.initialOnboardingStatus.first() shouldBe OnboardingStatus.DISMISSED
+    repository.categoriesTutorialState.first() shouldBe TutorialState.DISMISSED
   }
 
   @Test

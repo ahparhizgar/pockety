@@ -11,6 +11,7 @@ import com.base.feature.settings.FakeLanguageSettingsHandler
 import com.base.feature.settings.FakeUserSettingsRepository
 import com.base.feature.settings.LanguageSettingsHandler
 import com.base.feature.settings.UserSettingsRepository
+import com.base.onboarding.OnboardingStatus
 import com.base.feature.sms.FakeSmsImportHistory
 import com.base.feature.sms.FakeSmsInboxReader
 import com.base.sms.FakeSmsRemoteConfigStore
@@ -65,7 +66,12 @@ fun integrationTestModule() = module {
   // Tests model an existing user: default categories were already seeded, so
   // the root does not insert them and flows start from an empty collection.
   single { FakeSmsRemoteConfigStore() }.bind<SmsRemoteConfigStore>()
-  single { FakeUserSettingsRepository(initialDefaultCategoriesSeeded = true) }
+  single {
+        FakeUserSettingsRepository(
+            initialDefaultCategoriesSeeded = true,
+            initialInitialOnboardingStatus = OnboardingStatus.COMPLETED,
+        )
+      }
       .bind<UserSettingsRepository>()
   single { FakeLanguageSettingsHandler() }.bind<LanguageSettingsHandler>()
 
