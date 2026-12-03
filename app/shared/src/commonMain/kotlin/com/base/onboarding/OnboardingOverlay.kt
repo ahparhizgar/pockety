@@ -250,9 +250,7 @@ private fun CoachMarkBlock(
       onDismiss = { onAction(CoachMarkAction.DISMISS) },
       onConfirm = { onAction(CoachMarkAction.CONFIRM) },
       modifier =
-          Modifier.offset {
-                IntOffset(placement.cardX.roundToInt(), placement.cardY.roundToInt())
-              }
+          Modifier.offset { IntOffset(placement.cardX.roundToInt(), placement.cardY.roundToInt()) }
               .onSizeChanged { cardSize = it },
   )
 }
