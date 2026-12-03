@@ -178,9 +178,12 @@ fun OnboardingOverlay(
             cardSize = cardSize,
             screenWidthPx = with(density) { maxWidth.toPx() },
             screenHeightPx = with(density) { maxHeight.toPx() },
-            gapPx = with(density) { 12.dp.toPx() },
-            marginPx = with(density) { 16.dp.toPx() },
-            caretMarginPx = with(density) { 24.dp.toPx() },
+            spacing =
+                CoachMarkSpacing(
+                    gapPx = with(density) { 12.dp.toPx() },
+                    marginPx = with(density) { 16.dp.toPx() },
+                    caretMarginPx = with(density) { 24.dp.toPx() },
+                ),
         )
     CoachMarkCard(
         coachMark = current,
@@ -200,11 +203,11 @@ fun OnboardingOverlay(
 private fun spotlightHole(overlay: LayoutCoordinates, target: LayoutCoordinates): Rect? {
   val targetRect =
       runCatching { overlay.localBoundingBoxOf(target, clipBounds = false) }.getOrNull()
-          ?: return null
-  if (targetRect.width <= 0f || targetRect.height <= 0f) {
-    return null
+  return if (targetRect != null && targetRect.width > 0f && targetRect.height > 0f) {
+    targetRect.inflate(HOLE_PADDING_PX)
+  } else {
+    null
   }
-  return targetRect.inflate(HOLE_PADDING_PX)
 }
 
 private data class CoachMarkPlacement(
@@ -213,29 +216,34 @@ private data class CoachMarkPlacement(
     val caret: CoachMarkCaret?,
 )
 
+/** Gaps and margins (in px) that place the coach mark card around the spotlight. */
+private data class CoachMarkSpacing(
+    val gapPx: Float,
+    val marginPx: Float,
+    val caretMarginPx: Float,
+)
+
 /** Places the card above or below the spotlight and aims its caret at the target's center. */
 private fun coachMarkPlacement(
     hole: Rect,
     cardSize: IntSize,
     screenWidthPx: Float,
     screenHeightPx: Float,
-    gapPx: Float,
-    marginPx: Float,
-    caretMarginPx: Float,
+    spacing: CoachMarkSpacing,
 ): CoachMarkPlacement {
   val cardBelow = hole.center.y < screenHeightPx / 2f
   val cardX =
-      (hole.left - marginPx).coerceIn(
-          marginPx,
-          (screenWidthPx - cardSize.width - marginPx).coerceAtLeast(marginPx),
+      (hole.left - spacing.marginPx).coerceIn(
+          spacing.marginPx,
+          (screenWidthPx - cardSize.width - spacing.marginPx).coerceAtLeast(spacing.marginPx),
       )
   val cardY =
       if (cardBelow) {
-        (hole.bottom + gapPx).coerceAtMost(
-            (screenHeightPx - cardSize.height - marginPx).coerceAtLeast(marginPx)
+        (hole.bottom + spacing.gapPx).coerceAtMost(
+            (screenHeightPx - cardSize.height - spacing.marginPx).coerceAtLeast(spacing.marginPx)
         )
       } else {
-        (hole.top - gapPx - cardSize.height).coerceAtLeast(marginPx)
+        (hole.top - spacing.gapPx - cardSize.height).coerceAtLeast(spacing.marginPx)
       }
   val caret =
       if (cardSize.width > 0) {
@@ -243,8 +251,8 @@ private fun coachMarkPlacement(
             onTop = cardBelow,
             offsetXPx =
                 (hole.center.x - cardX).coerceIn(
-                    caretMarginPx,
-                    (cardSize.width - caretMarginPx).coerceAtLeast(caretMarginPx),
+                    spacing.caretMarginPx,
+                    (cardSize.width - spacing.caretMarginPx).coerceAtLeast(spacing.caretMarginPx),
                 ),
         )
       } else {
