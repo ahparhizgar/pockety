@@ -21,8 +21,6 @@ import com.base.feature.analytics.AnalyticsComponent
 import com.base.feature.analytics.AnalyticsComponentFactory
 import com.base.feature.analytics.FakeAnalyticsComponent
 import com.base.feature.home.FakeHomeComponent
-import com.base.onboarding.OnboardingManager
-import com.base.onboarding.OnboardingSurface
 import com.base.feature.home.HomeComponent
 import com.base.feature.home.HomeComponentFactory
 import com.base.feature.pocket.FakePocketsComponent
@@ -35,6 +33,8 @@ import com.base.feature.settings.SettingsComponentFactory
 import com.base.feature.sms.inbox.FakeInboxComponent
 import com.base.feature.sms.inbox.InboxComponent
 import com.base.feature.sms.inbox.InboxComponentFactory
+import com.base.onboarding.OnboardingManager
+import com.base.onboarding.OnboardingSurface
 import com.base.ui.components.PocketyTab
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach

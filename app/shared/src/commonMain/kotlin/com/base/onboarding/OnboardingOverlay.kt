@@ -52,13 +52,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.base.ui.ComponentPreviews
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import pockety.app.shared.generated.resources.Res
-import pockety.app.shared.generated.resources.onboarding_analytics_body
-import pockety.app.shared.generated.resources.onboarding_analytics_title
 import pockety.app.shared.generated.resources.onboarding_amount_body
 import pockety.app.shared.generated.resources.onboarding_amount_title
+import pockety.app.shared.generated.resources.onboarding_analytics_body
+import pockety.app.shared.generated.resources.onboarding_analytics_title
 import pockety.app.shared.generated.resources.onboarding_categories_body
 import pockety.app.shared.generated.resources.onboarding_categories_title
 import pockety.app.shared.generated.resources.onboarding_category_body
@@ -80,7 +81,6 @@ import pockety.app.shared.generated.resources.onboarding_sms_guide_title
 import pockety.app.shared.generated.resources.onboarding_sms_title
 import pockety.app.shared.generated.resources.onboarding_value_body
 import pockety.app.shared.generated.resources.onboarding_value_title
-import kotlin.math.roundToInt
 
 /** The onboarding manager for the current composition; provided by the root screen. */
 val LocalOnboardingManager = staticCompositionLocalOf<OnboardingManager> { FakeOnboardingManager() }
@@ -130,10 +130,16 @@ fun OnboardingOverlay(
     val gapPx = with(density) { 12.dp.toPx() }
     val marginPx = with(density) { 16.dp.toPx() }
     val cardBelow = hole.center.y < screenHeightPx / 2f
-    val cardX = (hole.left - marginPx).coerceIn(marginPx, (screenWidthPx - cardSize.width - marginPx).coerceAtLeast(marginPx))
+    val cardX =
+        (hole.left - marginPx).coerceIn(
+            marginPx,
+            (screenWidthPx - cardSize.width - marginPx).coerceAtLeast(marginPx),
+        )
     val cardY =
         if (cardBelow) {
-          (hole.bottom + gapPx).coerceAtMost((screenHeightPx - cardSize.height - marginPx).coerceAtLeast(marginPx))
+          (hole.bottom + gapPx).coerceAtMost(
+              (screenHeightPx - cardSize.height - marginPx).coerceAtLeast(marginPx)
+          )
         } else {
           (hole.top - gapPx - cardSize.height).coerceAtLeast(marginPx)
         }
@@ -178,7 +184,10 @@ private fun ScrimLayer(
       val holePath =
           Path().apply {
             addRoundRect(
-                RoundRect(rect = hole, cornerRadius = CornerRadius(holeCornerRadius, holeCornerRadius)),
+                RoundRect(
+                    rect = hole,
+                    cornerRadius = CornerRadius(holeCornerRadius, holeCornerRadius),
+                ),
             )
           }
       drawPath(path = holePath, color = Color.Transparent, blendMode = BlendMode.Clear)
@@ -201,8 +210,7 @@ fun CoachMarkCard(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-  val canSkip =
-      coachMark is CoachMark.Initial && coachMark.step.canSkipStep
+  val canSkip = coachMark is CoachMark.Initial && coachMark.step.canSkipStep
   val isFinal =
       coachMark is CoachMark.Secondary ||
           (coachMark is CoachMark.Initial && coachMark.step == InitialOnboardingStep.VALUE)

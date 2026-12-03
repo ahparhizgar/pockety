@@ -34,10 +34,10 @@ import com.base.feature.root.FakeRootComponent
 import com.base.feature.root.RootComponent
 import com.base.feature.root.RootFlowDestination
 import com.base.feature.settings.AppLanguage
-import com.base.onboarding.LocalOnboardingManager
-import com.base.onboarding.OnboardingOverlay
 import com.base.feature.sms.inbox.InboxScreen
 import com.base.feature.splash.SplashScreen
+import com.base.onboarding.LocalOnboardingManager
+import com.base.onboarding.OnboardingOverlay
 import com.base.ui.AppLocale
 import com.base.ui.BaseTheme
 import com.base.ui.ScreenPreviews

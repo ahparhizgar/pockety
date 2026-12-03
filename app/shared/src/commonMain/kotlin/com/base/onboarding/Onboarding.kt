@@ -98,9 +98,9 @@ sealed interface CoachMark {
 }
 
 /**
- * Analytics hooks for onboarding. Events never carry SMS content, amounts, or other financial
- * data. The app currently has no analytics backend, so the bound implementation is a no-op; the
- * hooks exist so a backend can be attached later without touching the flow logic.
+ * Analytics hooks for onboarding. Events never carry SMS content, amounts, or other financial data.
+ * The app currently has no analytics backend, so the bound implementation is a no-op; the hooks
+ * exist so a backend can be attached later without touching the flow logic.
  */
 interface OnboardingAnalytics {
   fun onboardingStarted()
@@ -253,11 +253,31 @@ class DefaultOnboardingManager(
         update { copy(status = value, statusLoaded = true) }
       }
     }
-    scope.launch { userSettingsRepository.initialOnboardingBranch.collect { value -> update { copy(branch = value) } } }
-    scope.launch { userSettingsRepository.onboardingValuePending.collect { value -> update { copy(valuePending = value) } } }
-    scope.launch { userSettingsRepository.pocketsTutorialState.collect { value -> update { copy(pocketsState = value) } } }
-    scope.launch { userSettingsRepository.analyticsTutorialState.collect { value -> update { copy(analyticsState = value) } } }
-    scope.launch { userSettingsRepository.categoriesTutorialState.collect { value -> update { copy(categoriesState = value) } } }
+    scope.launch {
+      userSettingsRepository.initialOnboardingBranch.collect { value ->
+        update { copy(branch = value) }
+      }
+    }
+    scope.launch {
+      userSettingsRepository.onboardingValuePending.collect { value ->
+        update { copy(valuePending = value) }
+      }
+    }
+    scope.launch {
+      userSettingsRepository.pocketsTutorialState.collect { value ->
+        update { copy(pocketsState = value) }
+      }
+    }
+    scope.launch {
+      userSettingsRepository.analyticsTutorialState.collect { value ->
+        update { copy(analyticsState = value) }
+      }
+    }
+    scope.launch {
+      userSettingsRepository.categoriesTutorialState.collect { value ->
+        update { copy(categoriesState = value) }
+      }
+    }
     scope.launch {
       candidateExpenseRepository.observePendingCandidates().collect { candidates ->
         update { copy(pendingCandidates = candidates.size) }
@@ -269,7 +289,9 @@ class DefaultOnboardingManager(
       }
     }
     scope.launch {
-      permissionController.isSmsPermissionGranted.collect { granted -> update { copy(smsPermissionGranted = granted) } }
+      permissionController.isSmsPermissionGranted.collect { granted ->
+        update { copy(smsPermissionGranted = granted) }
+      }
     }
     scope.launch { inputs.collect { current -> onInputsChanged(current) } }
   }
@@ -435,7 +457,9 @@ class DefaultOnboardingManager(
       is CoachMark.Initial -> {
         if (current.step.canSkipStep) {
           analytics.stepSkipped(current.step.name)
-          scope.launch { userSettingsRepository.setInitialOnboardingBranch(OnboardingBranch.MANUAL) }
+          scope.launch {
+            userSettingsRepository.setInitialOnboardingBranch(OnboardingBranch.MANUAL)
+          }
         }
       }
       is CoachMark.Secondary -> dismissCurrent()
@@ -447,7 +471,9 @@ class DefaultOnboardingManager(
     when (val current = _coachMark.value) {
       is CoachMark.Initial -> {
         analytics.onboardingDismissed()
-        scope.launch { userSettingsRepository.setInitialOnboardingStatus(OnboardingStatus.DISMISSED) }
+        scope.launch {
+          userSettingsRepository.setInitialOnboardingStatus(OnboardingStatus.DISMISSED)
+        }
       }
       is CoachMark.Secondary -> {
         analytics.stepSkipped(current.tutorial.name)

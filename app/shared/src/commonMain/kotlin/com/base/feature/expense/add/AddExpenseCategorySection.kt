@@ -103,7 +103,9 @@ private fun CategorySelectionItemSurface(
 
   Surface(
       modifier =
-          modifier.fillMaxWidth().testTag("selected-category-card")
+          modifier
+              .fillMaxWidth()
+              .testTag("selected-category-card")
               .onboardingTarget(OnboardingTargetId.CATEGORY_CARD),
       shape = RoundedCornerShape(16.dp),
       color = MaterialTheme.colorScheme.surfaceContainerLowest,

@@ -27,18 +27,17 @@ class OnboardingManagerTest : BehaviorSpec() {
   init {
     Given("a brand-new user without SMS permission or expenses") {
       val settings by testValue { FakeUserSettingsRepository() }
-      val manager by
-          testValue {
-            DefaultOnboardingManager(
-                    userSettingsRepository = settings,
-                    candidateExpenseRepository = FakeCandidateExpenseRepository(),
-                    expenseRepository = FakeExpenseRepository(),
-                    permissionController = FakePermissionController(),
-                    analytics = NoOpOnboardingAnalytics(),
-                    scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
-                )
-                .also { it.start() }
-          }
+      val manager by testValue {
+        DefaultOnboardingManager(
+                userSettingsRepository = settings,
+                candidateExpenseRepository = FakeCandidateExpenseRepository(),
+                expenseRepository = FakeExpenseRepository(),
+                permissionController = FakePermissionController(),
+                analytics = NoOpOnboardingAnalytics(),
+                scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
+            )
+            .also { it.start() }
+      }
 
       When("the manager starts") {
         beforeEach { testCoroutineScheduler.advanceUntilIdle() }
@@ -78,21 +77,20 @@ class OnboardingManagerTest : BehaviorSpec() {
 
     Given("an existing user who already has expenses") {
       val settings by testValue { FakeUserSettingsRepository() }
-      val manager by
-          testValue {
-            DefaultOnboardingManager(
-                    userSettingsRepository = settings,
-                    candidateExpenseRepository = FakeCandidateExpenseRepository(),
-                    expenseRepository =
-                        FakeExpenseRepository(
-                            initialExpenses = FakeExpenseFactory.createList(2),
-                        ),
-                    permissionController = FakePermissionController(),
-                    analytics = NoOpOnboardingAnalytics(),
-                    scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
-                )
-                .also { it.start() }
-          }
+      val manager by testValue {
+        DefaultOnboardingManager(
+                userSettingsRepository = settings,
+                candidateExpenseRepository = FakeCandidateExpenseRepository(),
+                expenseRepository =
+                    FakeExpenseRepository(
+                        initialExpenses = FakeExpenseFactory.createList(2),
+                    ),
+                permissionController = FakePermissionController(),
+                analytics = NoOpOnboardingAnalytics(),
+                scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
+            )
+            .also { it.start() }
+      }
 
       When("the manager starts") {
         beforeEach { testCoroutineScheduler.advanceUntilIdle() }
@@ -106,22 +104,20 @@ class OnboardingManagerTest : BehaviorSpec() {
 
     Given("a new user with SMS permission and a pending detected expense") {
       val settings by testValue { FakeUserSettingsRepository() }
-      val manager by
-          testValue {
-            DefaultOnboardingManager(
-                    userSettingsRepository = settings,
-                    candidateExpenseRepository =
-                        FakeCandidateExpenseRepository(
-                            initialCandidates = FakeCandidateExpenseEntityFactory.createList(1),
-                        ),
-                    expenseRepository = FakeExpenseRepository(),
-                    permissionController =
-                        FakePermissionController(initialSmsPermissionGranted = true),
-                    analytics = NoOpOnboardingAnalytics(),
-                    scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
-                )
-                .also { it.start() }
-          }
+      val manager by testValue {
+        DefaultOnboardingManager(
+                userSettingsRepository = settings,
+                candidateExpenseRepository =
+                    FakeCandidateExpenseRepository(
+                        initialCandidates = FakeCandidateExpenseEntityFactory.createList(1),
+                    ),
+                expenseRepository = FakeExpenseRepository(),
+                permissionController = FakePermissionController(initialSmsPermissionGranted = true),
+                analytics = NoOpOnboardingAnalytics(),
+                scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
+            )
+            .also { it.start() }
+      }
 
       When("the user is on the home screen") {
         beforeEach { testCoroutineScheduler.advanceUntilIdle() }
@@ -159,25 +155,23 @@ class OnboardingManagerTest : BehaviorSpec() {
     }
 
     Given("a user registering an expense manually") {
-      val settings by
-          testValue {
-            FakeUserSettingsRepository(
-                initialInitialOnboardingStatus = OnboardingStatus.IN_PROGRESS,
-                initialInitialOnboardingBranch = OnboardingBranch.MANUAL,
+      val settings by testValue {
+        FakeUserSettingsRepository(
+            initialInitialOnboardingStatus = OnboardingStatus.IN_PROGRESS,
+            initialInitialOnboardingBranch = OnboardingBranch.MANUAL,
+        )
+      }
+      val manager by testValue {
+        DefaultOnboardingManager(
+                userSettingsRepository = settings,
+                candidateExpenseRepository = FakeCandidateExpenseRepository(),
+                expenseRepository = FakeExpenseRepository(),
+                permissionController = FakePermissionController(),
+                analytics = NoOpOnboardingAnalytics(),
+                scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
             )
-          }
-      val manager by
-          testValue {
-            DefaultOnboardingManager(
-                    userSettingsRepository = settings,
-                    candidateExpenseRepository = FakeCandidateExpenseRepository(),
-                    expenseRepository = FakeExpenseRepository(),
-                    permissionController = FakePermissionController(),
-                    analytics = NoOpOnboardingAnalytics(),
-                    scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
-                )
-                .also { it.start() }
-          }
+            .also { it.start() }
+      }
 
       When("the add expense form opens") {
         beforeEach {
@@ -266,28 +260,25 @@ class OnboardingManagerTest : BehaviorSpec() {
     }
 
     Given("a user whose initial onboarding is finished") {
-      val settings by
-          testValue {
-            FakeUserSettingsRepository(
-                initialInitialOnboardingStatus = OnboardingStatus.COMPLETED,
+      val settings by testValue {
+        FakeUserSettingsRepository(
+            initialInitialOnboardingStatus = OnboardingStatus.COMPLETED,
+        )
+      }
+      val expenseRepository by testValue {
+        FakeExpenseRepository(initialExpenses = FakeExpenseFactory.createList(3))
+      }
+      val manager by testValue {
+        DefaultOnboardingManager(
+                userSettingsRepository = settings,
+                candidateExpenseRepository = FakeCandidateExpenseRepository(),
+                expenseRepository = expenseRepository,
+                permissionController = FakePermissionController(),
+                analytics = NoOpOnboardingAnalytics(),
+                scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
             )
-          }
-      val expenseRepository by
-          testValue {
-            FakeExpenseRepository(initialExpenses = FakeExpenseFactory.createList(3))
-          }
-      val manager by
-          testValue {
-            DefaultOnboardingManager(
-                    userSettingsRepository = settings,
-                    candidateExpenseRepository = FakeCandidateExpenseRepository(),
-                    expenseRepository = expenseRepository,
-                    permissionController = FakePermissionController(),
-                    analytics = NoOpOnboardingAnalytics(),
-                    scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
-                )
-                .also { it.start() }
-          }
+            .also { it.start() }
+      }
 
       When("the user visits the pockets tab") {
         beforeEach {
@@ -333,27 +324,25 @@ class OnboardingManagerTest : BehaviorSpec() {
     }
 
     Given("a user with enough expenses in a fresh session") {
-      val settings by
-          testValue {
-            FakeUserSettingsRepository(
-                initialInitialOnboardingStatus = OnboardingStatus.COMPLETED,
+      val settings by testValue {
+        FakeUserSettingsRepository(
+            initialInitialOnboardingStatus = OnboardingStatus.COMPLETED,
+        )
+      }
+      val manager by testValue {
+        DefaultOnboardingManager(
+                userSettingsRepository = settings,
+                candidateExpenseRepository = FakeCandidateExpenseRepository(),
+                expenseRepository =
+                    FakeExpenseRepository(
+                        initialExpenses = FakeExpenseFactory.createList(3),
+                    ),
+                permissionController = FakePermissionController(),
+                analytics = NoOpOnboardingAnalytics(),
+                scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
             )
-          }
-      val manager by
-          testValue {
-            DefaultOnboardingManager(
-                    userSettingsRepository = settings,
-                    candidateExpenseRepository = FakeCandidateExpenseRepository(),
-                    expenseRepository =
-                        FakeExpenseRepository(
-                            initialExpenses = FakeExpenseFactory.createList(3),
-                        ),
-                    permissionController = FakePermissionController(),
-                    analytics = NoOpOnboardingAnalytics(),
-                    scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
-                )
-                .also { it.start() }
-          }
+            .also { it.start() }
+      }
 
       When("the user visits analytics") {
         beforeEach {
@@ -381,25 +370,23 @@ class OnboardingManagerTest : BehaviorSpec() {
     }
 
     Given("an interrupted onboarding resumed after a restart") {
-      val settings by
-          testValue {
-            FakeUserSettingsRepository(
-                initialInitialOnboardingStatus = OnboardingStatus.IN_PROGRESS,
-                initialInitialOnboardingBranch = OnboardingBranch.MANUAL,
+      val settings by testValue {
+        FakeUserSettingsRepository(
+            initialInitialOnboardingStatus = OnboardingStatus.IN_PROGRESS,
+            initialInitialOnboardingBranch = OnboardingBranch.MANUAL,
+        )
+      }
+      val manager by testValue {
+        DefaultOnboardingManager(
+                userSettingsRepository = settings,
+                candidateExpenseRepository = FakeCandidateExpenseRepository(),
+                expenseRepository = FakeExpenseRepository(),
+                permissionController = FakePermissionController(),
+                analytics = NoOpOnboardingAnalytics(),
+                scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
             )
-          }
-      val manager by
-          testValue {
-            DefaultOnboardingManager(
-                    userSettingsRepository = settings,
-                    candidateExpenseRepository = FakeCandidateExpenseRepository(),
-                    expenseRepository = FakeExpenseRepository(),
-                    permissionController = FakePermissionController(),
-                    analytics = NoOpOnboardingAnalytics(),
-                    scope = CoroutineScope(StandardTestDispatcher(testCoroutineScheduler)),
-                )
-                .also { it.start() }
-          }
+            .also { it.start() }
+      }
 
       When("the manager starts") {
         beforeEach { testCoroutineScheduler.advanceUntilIdle() }

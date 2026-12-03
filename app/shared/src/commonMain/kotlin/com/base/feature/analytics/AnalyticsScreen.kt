@@ -55,9 +55,9 @@ import com.base.calendar.CalendarDate
 import com.base.calendar.CalendarType
 import com.base.feature.category.add.resolveCategoryIcon
 import com.base.feature.settings.AnalyticsPeriodMode
+import com.base.feature.settings.AppLanguage
 import com.base.onboarding.OnboardingTargetId
 import com.base.onboarding.onboardingTarget
-import com.base.feature.settings.AppLanguage
 import com.base.ui.ComponentPreviews
 import com.base.ui.ScreenPreviews
 import com.base.ui.components.PocketyTopAppBar

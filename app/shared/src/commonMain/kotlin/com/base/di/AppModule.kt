@@ -18,11 +18,11 @@ import com.base.feature.settings.UserSettingsRepository
 import com.base.ktor.createHttpClient
 import com.base.navigation.DefaultNavigationActionBus
 import com.base.navigation.NavigationActionBus
-import com.base.sms.DataStoreSmsImportHistory
 import com.base.onboarding.DefaultOnboardingManager
 import com.base.onboarding.NoOpOnboardingAnalytics
 import com.base.onboarding.OnboardingAnalytics
 import com.base.onboarding.OnboardingManager
+import com.base.sms.DataStoreSmsImportHistory
 import com.base.sms.DefaultSmsRemoteConfigStore
 import com.base.sms.InitialSmsImport
 import com.base.sms.KtorSmsRemoteConfigFetcher

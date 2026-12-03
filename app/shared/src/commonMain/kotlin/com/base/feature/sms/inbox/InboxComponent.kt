@@ -3,6 +3,8 @@ package com.base.feature.sms.inbox
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.update
+import com.arkivanov.essenty.lifecycle.doOnCreate
+import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.base.Fake
 import com.base.component.CContext
 import com.base.component.componentScope
@@ -13,8 +15,6 @@ import com.base.db.FakeCandidateExpenseEntityFactory
 import com.base.notification.ExpenseNotificationManager
 import com.base.onboarding.OnboardingManager
 import com.base.onboarding.OnboardingSurface
-import com.arkivanov.essenty.lifecycle.doOnCreate
-import com.arkivanov.essenty.lifecycle.doOnDestroy
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
