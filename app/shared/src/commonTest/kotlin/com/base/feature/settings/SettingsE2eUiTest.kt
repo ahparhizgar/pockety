@@ -111,15 +111,15 @@ class SettingsE2eUiTest {
     radioOptions.assertCountEquals(5)
     onAllNodes(radioSelectionMatcher(selected = true)).assertCountEquals(2)
     onAllNodes(radioSelectionMatcher(selected = false)).assertCountEquals(3)
-    radioOptions[4].performSemanticsAction(SemanticsActions.RequestFocus)
-    radioOptions[4].assertIsFocused()
+    radioOptions[3].performSemanticsAction(SemanticsActions.RequestFocus)
+    radioOptions[3].assertIsFocused()
     onNode(isRoot()).performKeyInput { pressKey(Key.Enter) }
     component.state.value.selectedCalendarType shouldBe CalendarType.PERSIAN
     onAllNodes(radioSelectionMatcher(selected = true)).assertCountEquals(2)
     onAllNodes(radioSelectionMatcher(selected = false)).assertCountEquals(3)
 
-    radioOptions[3].performSemanticsAction(SemanticsActions.RequestFocus)
-    radioOptions[3].assertIsFocused()
+    radioOptions[4].performSemanticsAction(SemanticsActions.RequestFocus)
+    radioOptions[4].assertIsFocused()
     onNode(isRoot()).performKeyInput { pressKey(Key.Enter) }
     component.state.value.selectedCalendarType shouldBe CalendarType.GREGORIAN
   }
