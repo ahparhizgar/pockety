@@ -3,6 +3,7 @@ package com.base.onboarding
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -167,58 +168,87 @@ fun OnboardingOverlay(
           },
   ) {
     val density = LocalDensity.current
-    val screenWidthPx = with(density) { maxWidth.toPx() }
-    val screenHeightPx = with(density) { maxHeight.toPx() }
     val overlay = overlayCoordinates ?: return@BoxWithConstraints
-    val targetRect =
-        runCatching { overlay.localBoundingBoxOf(targetCoordinates, clipBounds = false) }
-            .getOrNull() ?: return@BoxWithConstraints
-    if (targetRect.width <= 0f || targetRect.height <= 0f) {
-      return@BoxWithConstraints
-    }
-    val hole = targetRect.inflate(HOLE_PADDING_PX)
+    val hole = spotlightHole(overlay, targetCoordinates) ?: return@BoxWithConstraints
     ScrimLayer(hole = hole, holeCornerRadius = holeCornerRadius)
     var cardSize by remember { mutableStateOf(IntSize.Zero) }
-    val gapPx = with(density) { 12.dp.toPx() }
-    val marginPx = with(density) { 16.dp.toPx() }
-    val cardBelow = hole.center.y < screenHeightPx / 2f
-    val cardX =
-        (hole.left - marginPx).coerceIn(
-            marginPx,
-            (screenWidthPx - cardSize.width - marginPx).coerceAtLeast(marginPx),
+    val placement =
+        coachMarkPlacement(
+            hole = hole,
+            cardSize = cardSize,
+            screenWidthPx = with(density) { maxWidth.toPx() },
+            screenHeightPx = with(density) { maxHeight.toPx() },
+            gapPx = with(density) { 12.dp.toPx() },
+            marginPx = with(density) { 16.dp.toPx() },
+            caretMarginPx = with(density) { 24.dp.toPx() },
         )
-    val cardY =
-        if (cardBelow) {
-          (hole.bottom + gapPx).coerceAtMost(
-              (screenHeightPx - cardSize.height - marginPx).coerceAtLeast(marginPx)
-          )
-        } else {
-          (hole.top - gapPx - cardSize.height).coerceAtLeast(marginPx)
-        }
-    val caret =
-        if (cardSize.width > 0) {
-          val caretMarginPx = with(density) { 24.dp.toPx() }
-          CoachMarkCaret(
-              onTop = cardBelow,
-              offsetXPx =
-                  (hole.center.x - cardX).coerceIn(
-                      caretMarginPx,
-                      (cardSize.width - caretMarginPx).coerceAtLeast(caretMarginPx),
-                  ),
-          )
-        } else {
-          null
-        }
     CoachMarkCard(
         coachMark = current,
         onDismiss = { manager.onCoachMarkAction(CoachMarkAction.DISMISS) },
         onConfirm = { manager.onCoachMarkAction(CoachMarkAction.CONFIRM) },
-        caret = caret,
+        caret = placement.caret,
         modifier =
-            Modifier.offset { IntOffset(cardX.roundToInt(), cardY.roundToInt()) }
+            Modifier.offset { IntOffset(placement.cardX.roundToInt(), placement.cardY.roundToInt()) }
                 .onSizeChanged { cardSize = it },
     )
   }
+}
+
+/** The target's rect in the overlay's own coordinate space, padded into the spotlight hole. */
+private fun spotlightHole(overlay: LayoutCoordinates, target: LayoutCoordinates): Rect? {
+  val targetRect =
+      runCatching { overlay.localBoundingBoxOf(target, clipBounds = false) }.getOrNull()
+          ?: return null
+  if (targetRect.width <= 0f || targetRect.height <= 0f) {
+    return null
+  }
+  return targetRect.inflate(HOLE_PADDING_PX)
+}
+
+private data class CoachMarkPlacement(
+    val cardX: Float,
+    val cardY: Float,
+    val caret: CoachMarkCaret?,
+)
+
+/** Places the card above or below the spotlight and aims its caret at the target's center. */
+private fun coachMarkPlacement(
+    hole: Rect,
+    cardSize: IntSize,
+    screenWidthPx: Float,
+    screenHeightPx: Float,
+    gapPx: Float,
+    marginPx: Float,
+    caretMarginPx: Float,
+): CoachMarkPlacement {
+  val cardBelow = hole.center.y < screenHeightPx / 2f
+  val cardX =
+      (hole.left - marginPx).coerceIn(
+          marginPx,
+          (screenWidthPx - cardSize.width - marginPx).coerceAtLeast(marginPx),
+      )
+  val cardY =
+      if (cardBelow) {
+        (hole.bottom + gapPx).coerceAtMost(
+            (screenHeightPx - cardSize.height - marginPx).coerceAtLeast(marginPx)
+        )
+      } else {
+        (hole.top - gapPx - cardSize.height).coerceAtLeast(marginPx)
+      }
+  val caret =
+      if (cardSize.width > 0) {
+        CoachMarkCaret(
+            onTop = cardBelow,
+            offsetXPx =
+                (hole.center.x - cardX).coerceIn(
+                    caretMarginPx,
+                    (cardSize.width - caretMarginPx).coerceAtLeast(caretMarginPx),
+                ),
+        )
+      } else {
+        null
+      }
+  return CoachMarkPlacement(cardX = cardX, cardY = cardY, caret = caret)
 }
 
 @Composable
@@ -300,29 +330,7 @@ fun CoachMarkCard(
         color = cardColor,
         shadowElevation = 6.dp,
     ) {
-      Column(
-          modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 44.dp, bottom = 16.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Text(
-            text = stringResource(coachMarkTitle(coachMark)),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = stringResource(coachMarkBody(coachMark)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (isFinal) {
-          Row(modifier = Modifier.padding(top = 4.dp)) {
-            Spacer(modifier = Modifier.weight(1f))
-            Button(onClick = onConfirm) {
-              Text(text = stringResource(Res.string.onboarding_got_it))
-            }
-          }
-        }
-      }
+      CoachMarkCardContent(coachMark = coachMark, isFinal = isFinal, onConfirm = onConfirm)
     }
     IconButton(
         onClick = onDismiss,
@@ -334,34 +342,71 @@ fun CoachMarkCard(
       )
     }
     if (caret != null) {
-      val density = LocalDensity.current
-      Canvas(
-          modifier =
-              Modifier.size(width = 16.dp, height = 9.dp)
-                  .align(if (caret.onTop) Alignment.TopStart else Alignment.BottomStart)
-                  .offset {
-                    IntOffset(
-                        x = (caret.offsetXPx - with(density) { 8.dp.toPx() }).roundToInt(),
-                        y = if (caret.onTop) -8 else 8,
-                    )
-                  },
-      ) {
-        val path =
-            Path().apply {
-              if (caret.onTop) {
-                moveTo(0f, size.height)
-                lineTo(size.width / 2f, 0f)
-                lineTo(size.width, size.height)
-              } else {
-                moveTo(0f, 0f)
-                lineTo(size.width / 2f, size.height)
-                lineTo(size.width, 0f)
-              }
-              close()
-            }
-        drawPath(path = path, color = cardColor)
+      CoachMarkCaretCanvas(caret = caret, color = cardColor)
+    }
+  }
+}
+
+@Composable
+private fun CoachMarkCardContent(
+    coachMark: CoachMark,
+    isFinal: Boolean,
+    onConfirm: () -> Unit,
+) {
+  Column(
+      modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 44.dp, bottom = 16.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(
+        text = stringResource(coachMarkTitle(coachMark)),
+        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+        text = stringResource(coachMarkBody(coachMark)),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (isFinal) {
+      Row(modifier = Modifier.padding(top = 4.dp)) {
+        Spacer(modifier = Modifier.weight(1f))
+        Button(onClick = onConfirm) { Text(text = stringResource(Res.string.onboarding_got_it)) }
       }
     }
+  }
+}
+
+@Composable
+private fun BoxScope.CoachMarkCaretCanvas(
+    caret: CoachMarkCaret,
+    color: Color,
+) {
+  val density = LocalDensity.current
+  Canvas(
+      modifier =
+          Modifier.size(width = 16.dp, height = 9.dp)
+              .align(if (caret.onTop) Alignment.TopStart else Alignment.BottomStart)
+              .offset {
+                IntOffset(
+                    x = (caret.offsetXPx - with(density) { 8.dp.toPx() }).roundToInt(),
+                    y = if (caret.onTop) -8 else 8,
+                )
+              },
+  ) {
+    val path =
+        Path().apply {
+          if (caret.onTop) {
+            moveTo(0f, size.height)
+            lineTo(size.width / 2f, 0f)
+            lineTo(size.width, size.height)
+          } else {
+            moveTo(0f, 0f)
+            lineTo(size.width / 2f, size.height)
+            lineTo(size.width, 0f)
+          }
+          close()
+        }
+    drawPath(path = path, color = color)
   }
 }
 
