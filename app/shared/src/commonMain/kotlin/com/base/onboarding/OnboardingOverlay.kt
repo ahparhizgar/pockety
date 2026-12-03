@@ -88,8 +88,8 @@ val LocalOnboardingManager = staticCompositionLocalOf<OnboardingManager> { FakeO
 
 /**
  * Marks this composable as the visual target of a coach mark. While it is on screen its layout
- * coordinates are registered with the onboarding manager; the overlay only shows a coach mark whose
- * target is currently registered (visible and ready).
+ * coordinates are registered with the onboarding manager; the overlay only shows a coach mark
+ * whose target is currently registered (visible and ready).
  */
 @Composable
 fun Modifier.onboardingTarget(id: OnboardingTargetId): Modifier =
@@ -134,16 +134,15 @@ private const val SCRIM_ALPHA = 0.6f
 
 /** Stroke widths and alphas of the halo layers drawn around the spotlight, widest first. */
 @Suppress("MagicNumber")
-private val GLOW_STROKES =
-    listOf(18f to 0.05f, 13f to 0.09f, 9f to 0.16f, 5f to 0.28f, 2.5f to 0.55f)
+private val GLOW_STROKES = listOf(18f to 0.05f, 13f to 0.09f, 9f to 0.16f, 5f to 0.28f, 2.5f to 0.55f)
 
 /**
- * Full-screen onboarding overlay: dims everything except the current step's target and anchors the
- * coach mark card above or below it. Nothing is layered over the target itself — touch blocking is
- * done by four invisible boxes framing the spotlight — so the target stays fully interactive with
- * its real behavior. The spotlight is computed in the overlay's own coordinate space, so it always
- * matches the real target exactly. Renders nothing when there is no active coach mark or its target
- * is not on screen.
+ * Full-screen onboarding overlay: dims everything except the current step's target and anchors
+ * the coach mark card above or below it. Nothing is layered over the target itself — touch
+ * blocking is done by four invisible boxes framing the spotlight — so the target stays fully
+ * interactive with its real behavior. The spotlight is computed in the overlay's own coordinate
+ * space, so it always matches the real target exactly. Renders nothing when there is no active
+ * coach mark or its target is not on screen.
  */
 @Composable
 fun OnboardingOverlay(
@@ -159,13 +158,31 @@ fun OnboardingOverlay(
         is CoachMark.Secondary -> current.tutorial.target
       }
   val targetCoordinates = manager.targetCoordinates[target] ?: return
+  OnboardingOverlayContent(
+      coachMark = current,
+      targetCoordinates = targetCoordinates,
+      overlayCoordinates = overlayCoordinates,
+      onOverlayCoordinates = { coordinates -> overlayCoordinates = coordinates },
+      onAction = manager::onCoachMarkAction,
+      modifier = modifier,
+  )
+}
+
+@Composable
+private fun OnboardingOverlayContent(
+    coachMark: CoachMark,
+    targetCoordinates: LayoutCoordinates,
+    overlayCoordinates: LayoutCoordinates?,
+    onOverlayCoordinates: (LayoutCoordinates) -> Unit,
+    onAction: (CoachMarkAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
   val density = LocalDensity.current
   val holeCornerRadius = with(density) { 16.dp.toPx() }
-
   BoxWithConstraints(
       modifier =
           modifier.fillMaxSize().onGloballyPositioned { coordinates ->
-            overlayCoordinates = coordinates
+            onOverlayCoordinates(coordinates)
           },
   ) {
     val overlay = overlayCoordinates ?: return@BoxWithConstraints
@@ -202,9 +219,9 @@ fun OnboardingOverlay(
       )
     }
     CoachMarkCard(
-        coachMark = current,
-        onDismiss = { manager.onCoachMarkAction(CoachMarkAction.DISMISS) },
-        onConfirm = { manager.onCoachMarkAction(CoachMarkAction.CONFIRM) },
+        coachMark = coachMark,
+        onDismiss = { onAction(CoachMarkAction.DISMISS) },
+        onConfirm = { onAction(CoachMarkAction.CONFIRM) },
         modifier =
             Modifier.offset {
                   IntOffset(placement.cardX.roundToInt(), placement.cardY.roundToInt())
@@ -338,8 +355,8 @@ private fun ScrimCanvas(
 
 /**
  * Four invisible boxes framing the spotlight; each swallows every touch inside its area so the
- * dimmed UI underneath cannot be interacted with. The spotlight area itself gets no overlay at all,
- * leaving the target's own touch handling untouched.
+ * dimmed UI underneath cannot be interacted with. The spotlight area itself gets no overlay at
+ * all, leaving the target's own touch handling untouched.
  */
 @Composable
 private fun TouchBlockingFrame(
@@ -348,28 +365,30 @@ private fun TouchBlockingFrame(
     screenHeightPx: Float,
     density: Density,
 ) {
-  BlockerBox(xPx = 0f, yPx = 0f, widthPx = screenWidthPx, heightPx = hole.top, density = density)
-  BlockerBox(
-      xPx = 0f,
-      yPx = hole.bottom,
-      widthPx = screenWidthPx,
-      heightPx = screenHeightPx - hole.bottom,
-      density = density,
-  )
-  BlockerBox(
-      xPx = 0f,
-      yPx = hole.top,
-      widthPx = hole.left,
-      heightPx = hole.height,
-      density = density,
-  )
-  BlockerBox(
-      xPx = hole.right,
-      yPx = hole.top,
-      widthPx = screenWidthPx - hole.right,
-      heightPx = hole.height,
-      density = density,
-  )
+  Box(modifier = Modifier.fillMaxSize()) {
+    BlockerBox(xPx = 0f, yPx = 0f, widthPx = screenWidthPx, heightPx = hole.top, density = density)
+    BlockerBox(
+        xPx = 0f,
+        yPx = hole.bottom,
+        widthPx = screenWidthPx,
+        heightPx = screenHeightPx - hole.bottom,
+        density = density,
+    )
+    BlockerBox(
+        xPx = 0f,
+        yPx = hole.top,
+        widthPx = hole.left,
+        heightPx = hole.height,
+        density = density,
+    )
+    BlockerBox(
+        xPx = hole.right,
+        yPx = hole.top,
+        widthPx = screenWidthPx - hole.right,
+        heightPx = hole.height,
+        density = density,
+    )
+  }
 }
 
 @Composable
@@ -430,9 +449,9 @@ private fun CoachMarkCaretCanvas(
 
 /**
  * The coach mark card: a short title and description, a close (✕) icon in the top corner that
- * dismisses the tutorial, and a Got it button on the final step and for secondary tutorials. There
- * is intentionally no Next button: interactive steps advance through the user's real actions on the
- * highlighted component.
+ * dismisses the tutorial, and a Got it button on the final step and for secondary tutorials.
+ * There is intentionally no Next button: interactive steps advance through the user's real
+ * actions on the highlighted component.
  */
 @Composable
 fun CoachMarkCard(
