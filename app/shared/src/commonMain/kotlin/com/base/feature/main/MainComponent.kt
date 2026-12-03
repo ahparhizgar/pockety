@@ -166,7 +166,6 @@ class DefaultMainComponent(
           inboxComponentFactory.create(
               cContext = context,
               onSelectCandidate = { candidate ->
-                mainNavigation.replaceAll(MainChildConfig.Home)
                 navigation.pushNew(
                     RootFlowDestination.AddExpenseFlow(
                         initialAmount = candidate.amount.toString(),

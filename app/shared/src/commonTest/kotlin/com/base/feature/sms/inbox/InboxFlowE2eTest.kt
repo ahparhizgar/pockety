@@ -73,9 +73,9 @@ class InboxFlowE2eTest : BehaviorSpec() {
               testCoroutineScheduler.advanceUntilIdle()
             }
 
-            Then("navigates back to Home screen and persists the saved expense") {
-              val home = root.assertMainComponent().assertHomeComponent()
-              home.state.value.pendingCandidateCount shouldBe 0
+            Then("navigates back to Inbox and persists the saved expense") {
+              val inbox = root.assertInbox()
+              inbox.state.value.candidates shouldHaveSize 0
               val expenseRepo = koin.get<ExpenseRepository>()
               val expenses = expenseRepo.observeExpenses().first()
               expenses shouldHaveSize 1
